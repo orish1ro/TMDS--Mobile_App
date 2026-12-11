@@ -13,6 +13,7 @@ import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_snackbar.dart';
 import '../../widgets/form_helpers.dart';
 import '../../widgets/page_container.dart';
+import '../../widgets/tmds_header.dart';
 
 class AddMaterialScreen extends StatefulWidget {
   const AddMaterialScreen({super.key, this.material});
@@ -181,86 +182,104 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(
-          widget.material != null
-              ? 'Edit Material Record'
-              : 'Add Material Record',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        leading: IconButton(
-          tooltip: 'Back',
-          icon: const Icon(Icons.arrow_back, color: AppColors.inkWarm),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-      body: PageContainer(
-        maxWidth: 600,
-        child: Form(
-          key: _formKey,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
-        child: ListView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          children: [
-            const FormRequiredLegend(),
-            TextFormField(
-              controller: _receiptNameCtrl,
-              focusNode: _nameFocus,
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.next,
-              maxLength: 80,
-              buildCounter: AppFormHelpers.buildCounterNearLimit,
-              decoration: const InputDecoration(
-                labelText: 'Receipt / Record Name *',
-                hintText: 'e.g. Hardware Store Supplies',
-              ),
-              validator: (v) =>
-                  AppValidators.catalogName(v, label: 'Record name'),
-            ),
-            const SizedBox(height: 14),
-            TextFormField(
-              controller: _supplierCtrl,
-              focusNode: _supplierFocus,
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.next,
-              maxLength: 80,
-              buildCounter: AppFormHelpers.buildCounterNearLimit,
-              decoration: const InputDecoration(
-                labelText: 'Supplier (Optional)',
-                hintText: 'e.g. Ace Hardware',
-              ),
-              validator: (v) => AppValidators.catalogName(
-                v,
-                label: 'Supplier',
-                required: false,
-              ),
-            ),
-            const SizedBox(height: 14),
-            TextFormField(
-              controller: _overallPriceCtrl,
-              focusNode: _priceFocus,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              textInputAction: TextInputAction.next,
-              inputFormatters: AppFormatters.decimalMoney(),
-              decoration: const InputDecoration(
-                labelText: 'Overall Price (₱) *',
-                hintText: 'e.g. 1500',
-              ),
-              validator: (v) =>
-                  AppValidators.moneyAmount(v, label: 'Overall price'),
-            ),
-            const SizedBox(height: 16),
-            AppCard(
-              color: AppColors.cream,
-              borderColor: Colors.transparent,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+      body: Column(
+        children: [
+          TmdsHeader(
+            title: widget.material != null
+                ? 'Edit material record'
+                : 'Add material record',
+            showBack: true,
+          ),
+          Expanded(
+            child: PageContainer(
+              maxWidth: 600,
+              child: Form(
+                key: _formKey,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                child: ListView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.all(AppSpacing.pagePad),
+                  children: [
+                    AppCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Receipt details',
+                            style: theme.textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          const FormRequiredLegend(),
+                          TextFormField(
+                            controller: _receiptNameCtrl,
+                            focusNode: _nameFocus,
+                            textCapitalization: TextCapitalization.words,
+                            textInputAction: TextInputAction.next,
+                            maxLength: 80,
+                            buildCounter: AppFormHelpers.buildCounterNearLimit,
+                            decoration: const InputDecoration(
+                              labelText: 'Receipt / Record Name *',
+                              hintText: 'e.g. Hardware Store Supplies',
+                            ),
+                            validator: (v) => AppValidators.catalogName(
+                              v,
+                              label: 'Record name',
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          TextFormField(
+                            controller: _supplierCtrl,
+                            focusNode: _supplierFocus,
+                            textCapitalization: TextCapitalization.words,
+                            textInputAction: TextInputAction.next,
+                            maxLength: 80,
+                            buildCounter: AppFormHelpers.buildCounterNearLimit,
+                            decoration: const InputDecoration(
+                              labelText: 'Supplier (Optional)',
+                              hintText: 'e.g. Ace Hardware',
+                            ),
+                            validator: (v) => AppValidators.catalogName(
+                              v,
+                              label: 'Supplier',
+                              required: false,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          TextFormField(
+                            controller: _overallPriceCtrl,
+                            focusNode: _priceFocus,
+                            keyboardType:
+                                const TextInputType.numberWithOptions(
+                                  decimal: true,
+                                ),
+                            textInputAction: TextInputAction.next,
+                            inputFormatters: AppFormatters.decimalMoney(),
+                            decoration: const InputDecoration(
+                              labelText: 'Overall Price (₱) *',
+                              hintText: 'e.g. 1500',
+                            ),
+                            validator: (v) => AppValidators.moneyAmount(
+                              v,
+                              label: 'Overall price',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    AppCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Receipt photo',
+                            style: theme.textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
                   Row(
                     children: [
                       const Icon(
@@ -379,139 +398,140 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
                         AppSnackbar.showError(context, msg);
                       }
                     },
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: AppColors.burgundy,
-                    ),
-                    child: Text(
-                      receiptPath == null
-                          ? 'Choose receipt'
-                          : 'Change receipt photo',
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.burgundy,
+                  ),
+                  child: Text(
+                    receiptPath == null
+                        ? 'Choose receipt'
+                        : 'Change receipt photo',
+                  ),
+                ),
+                if (_photoError != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    _photoError!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.danger,
                     ),
                   ),
-                  if (_photoError != null) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      _photoError!,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.danger,
-                      ),
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
-            const SizedBox(height: 24),
-            Text(
-              'Products Included',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            AppCard(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (int index = 0; index < _products.length; index++) ...[
-                    if (index > 0) const SizedBox(height: AppSpacing.md),
-                    Builder(
-                      builder: (context) {
-                        final p = _products[index];
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              flex: 3,
-                              child: TextFormField(
-                                initialValue: p.name,
-                                textCapitalization: TextCapitalization.words,
-                                textInputAction: TextInputAction.next,
-                                maxLength: 80,
-                                buildCounter:
-                                    AppFormHelpers.buildCounterNearLimit,
-                                decoration: const InputDecoration(
-                                  labelText: 'Product Name *',
-                                  hintText: 'Item name',
-                                ),
-                                onChanged: (val) => p.name = val,
-                                validator: (v) =>
-                                    AppValidators.uniqueProductName(
-                                      v,
-                                      index,
-                                      _products.map((e) => e.name).toList(),
-                                    ),
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              flex: 1,
-                              child: TextFormField(
-                                initialValue: p.quantity.toString(),
-                                keyboardType: TextInputType.number,
-                                inputFormatters: AppFormatters.digitsOnly(
-                                  maxLength: 5,
-                                ),
-                                decoration: const InputDecoration(
-                                  labelText: 'Qty *',
-                                  hintText: 'Qty',
-                                ),
-                                onChanged: (val) =>
-                                    p.quantity = int.tryParse(val) ?? 1,
-                                validator: (v) =>
-                                    AppValidators.quantity(v, label: 'Qty'),
-                              ),
-                            ),
-                            if (_products.length > 1) ...[
-                              const SizedBox(width: AppSpacing.xs),
-                              IconButton(
-                                tooltip: 'Remove product',
-                                icon: const Icon(
-                                  Icons.remove_circle_outline,
-                                  color: AppColors.danger,
-                                ),
-                                onPressed: () => _removeProduct(index),
-                              ),
-                            ],
-                          ],
-                        );
-                      },
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (_productsError != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                _productsError!,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.danger,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Products included',
+                  style: theme.textTheme.titleMedium,
                 ),
-              ),
-            ],
-            const SizedBox(height: AppSpacing.md),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () {
-                  _addProduct();
-                  if (_productsError != null) {
-                    setState(() => _productsError = null);
-                  }
-                },
-                icon: const Icon(Icons.add),
-                label: const Text('Add product'),
-              ),
+                const SizedBox(height: AppSpacing.md),
+                for (int index = 0; index < _products.length; index++) ...[
+                  if (index > 0) const SizedBox(height: AppSpacing.md),
+                  Builder(
+                    builder: (context) {
+                      final p = _products[index];
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: TextFormField(
+                              initialValue: p.name,
+                              textCapitalization: TextCapitalization.words,
+                              textInputAction: TextInputAction.next,
+                              maxLength: 80,
+                              buildCounter:
+                                  AppFormHelpers.buildCounterNearLimit,
+                              decoration: const InputDecoration(
+                                labelText: 'Product Name *',
+                                hintText: 'Item name',
+                              ),
+                              onChanged: (val) => p.name = val,
+                              validator: (v) =>
+                                  AppValidators.uniqueProductName(
+                                    v,
+                                    index,
+                                    _products.map((e) => e.name).toList(),
+                                  ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            flex: 1,
+                            child: TextFormField(
+                              initialValue: p.quantity.toString(),
+                              keyboardType: TextInputType.number,
+                              inputFormatters: AppFormatters.digitsOnly(
+                                maxLength: 5,
+                              ),
+                              decoration: const InputDecoration(
+                                labelText: 'Qty *',
+                                hintText: 'Qty',
+                              ),
+                              onChanged: (val) =>
+                                  p.quantity = int.tryParse(val) ?? 1,
+                              validator: (v) =>
+                                  AppValidators.quantity(v, label: 'Qty'),
+                            ),
+                          ),
+                          if (_products.length > 1) ...[
+                            const SizedBox(width: AppSpacing.xs),
+                            IconButton(
+                              tooltip: 'Remove product',
+                              icon: const Icon(
+                                Icons.remove_circle_outline,
+                                color: AppColors.danger,
+                              ),
+                              onPressed: () => _removeProduct(index),
+                            ),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
+                ],
+                if (_productsError != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    _productsError!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.danger,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.md),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      _addProduct();
+                      if (_productsError != null) {
+                        setState(() => _productsError = null);
+                      }
+                    },
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add product'),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 32),
-            FilledButton(
-              onPressed: _isSaving ? null : _save,
-              child: const Text('Save Material Record'),
-            ),
-            const SizedBox(height: 40),
-          ],
-        ),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          FilledButton(
+            onPressed: _isSaving ? null : _save,
+            child: const Text('Save Material Record'),
+          ),
+          const SizedBox(height: 32),
+        ],
       ),
+    ),
+    ),
+          ),
+        ],
       ),
     );
   }

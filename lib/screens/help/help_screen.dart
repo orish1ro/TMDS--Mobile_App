@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../widgets/app_card.dart';
-import '../../widgets/app_search_bar.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/page_container.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/status_badge.dart';
+import '../../widgets/tmds_header.dart';
 import '../../widgets/tmds_logo.dart';
+import '../../widgets/tmds_search_bar.dart';
 import 'help_content.dart';
 import 'help_widgets.dart';
 
@@ -100,77 +101,96 @@ class _HelpScreenState extends State<HelpScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back',
-          icon: const Icon(Icons.arrow_back, color: AppColors.inkWarm),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          'Help & User Guide',
-          style: theme.textTheme.titleLarge,
-        ),
-      ),
-      body: PageContainer(
-        maxWidth: 600,
-        child: Column(
-          children: [
-            // Search Bar
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xl,
-                AppSpacing.md,
-                AppSpacing.xl,
-                AppSpacing.sm,
-              ),
-              child: AppSearchBar(
-                controller: _searchController,
-                hintText: 'Search FAQ, guides, or statuses',
-                onChanged: (_) => setState(() {}),
-              ),
-            ),
+      body: Column(
+        children: [
+          const TmdsHeader(
+            title: 'Help & User Guide',
+            showBack: true,
+            bottomOverlapSpace: 26,
+          ),
+          Expanded(
+            child: PageContainer(
+              maxWidth: 600,
+              child: Column(
+                children: [
+                  // Overlapping Search Bar
+                  Transform.translate(
+                    offset: const Offset(0, -24),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.pagePad,
+                      ),
+                      child: TmdsSearchBar(
+                        controller: _searchController,
+                        hintText: 'Search FAQ, guides, or statuses',
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                  ),
 
-            // Quick section jump cards (hidden while searching)
-            if (!isSearching)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.xl,
-                  AppSpacing.xs,
-                  AppSpacing.xl,
-                  AppSpacing.sm,
-                ),
-                child: Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
-                  children: [
-                    _quickCard(
-                      icon: Icons.rocket_launch_outlined,
-                      label: 'Getting started',
-                      onTap: () => _scrollTo(_gettingStartedKey),
+                  // 3-column grid of icon tiles (hidden while searching)
+                  if (!isSearching)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.pagePad,
+                        0,
+                        AppSpacing.pagePad,
+                        AppSpacing.sm,
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _quickCard(
+                                  icon: Icons.rocket_launch_outlined,
+                                  label: 'Getting started',
+                                  onTap: () => _scrollTo(_gettingStartedKey),
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: _quickCard(
+                                  icon: Icons.menu_book_outlined,
+                                  label: 'User guide',
+                                  onTap: () => _scrollTo(_userGuideKey),
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: _quickCard(
+                                  icon: Icons.help_outline_rounded,
+                                  label: 'FAQ',
+                                  onTap: () => _scrollTo(_faqKey),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _quickCard(
+                                  icon: Icons.label_outline_rounded,
+                                  label: 'Statuses',
+                                  onTap: () => _scrollTo(_glossaryKey),
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: _quickCard(
+                                  icon: Icons.info_outline_rounded,
+                                  label: 'About',
+                                  onTap: () => _scrollTo(_aboutKey),
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              const Expanded(child: SizedBox.shrink()),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                    _quickCard(
-                      icon: Icons.menu_book_outlined,
-                      label: 'User guide',
-                      onTap: () => _scrollTo(_userGuideKey),
-                    ),
-                    _quickCard(
-                      icon: Icons.help_outline_rounded,
-                      label: 'FAQ',
-                      onTap: () => _scrollTo(_faqKey),
-                    ),
-                    _quickCard(
-                      icon: Icons.label_outline_rounded,
-                      label: 'Status glossary',
-                      onTap: () => _scrollTo(_glossaryKey),
-                    ),
-                    _quickCard(
-                      icon: Icons.info_outline_rounded,
-                      label: 'About',
-                      onTap: () => _scrollTo(_aboutKey),
-                    ),
-                  ],
-                ),
-              ),
 
             // Body content
             Expanded(
@@ -220,6 +240,8 @@ class _HelpScreenState extends State<HelpScreen> {
                                 ),
                                 subtitle: Text(
                                   '5 quick steps to run your shop in TMDS',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodySmall,
                                 ),
                                 children: [
@@ -415,6 +437,9 @@ class _HelpScreenState extends State<HelpScreen> {
           ],
         ),
       ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -428,24 +453,37 @@ class _HelpScreenState extends State<HelpScreen> {
       label: label,
       child: Material(
         color: Colors.white,
-        shape: const StadiumBorder(
-          side: BorderSide(color: AppColors.border),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.r12),
+          side: const BorderSide(color: AppColors.fieldBorder, width: 1.5),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
+            constraints: const BoxConstraints(minHeight: 56),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs,
+                vertical: AppSpacing.sm,
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(icon, size: 18, color: AppColors.burgundy),
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    style: Theme.of(context).textTheme.titleSmall,
+                  Icon(icon, size: 20, color: AppColors.burgundy),
+                  const SizedBox(height: 4),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        fontSize: 12,
+                        color: AppColors.inkWarm,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ],
               ),

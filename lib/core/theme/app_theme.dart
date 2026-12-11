@@ -18,62 +18,62 @@ abstract final class AppTheme {
 
     const textTheme = TextTheme(
       displayLarge: TextStyle(
-        fontSize: 32,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -0.6,
-        color: AppColors.inkWarm,
-      ),
-      displayMedium: TextStyle(
-        fontSize: 26,
-        fontWeight: FontWeight.w800,
+        fontSize: 24,
+        fontWeight: FontWeight.w700,
         letterSpacing: -0.4,
         color: AppColors.inkWarm,
       ),
-      titleLarge: TextStyle(
-        fontSize: 21,
-        fontWeight: FontWeight.w800,
+      displayMedium: TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
         letterSpacing: -0.3,
         color: AppColors.inkWarm,
       ),
-      titleMedium: TextStyle(
-        fontSize: 17,
+      titleLarge: TextStyle(
+        fontSize: 18,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.2,
         color: AppColors.inkWarm,
       ),
-      titleSmall: TextStyle(
+      titleMedium: TextStyle(
         fontSize: 15,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.1,
+        color: AppColors.inkWarm,
+      ),
+      titleSmall: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
         color: AppColors.inkWarm,
       ),
       bodyLarge: TextStyle(
-        fontSize: 17,
+        fontSize: 14,
         fontWeight: FontWeight.w400,
         color: AppColors.inkWarm,
       ),
       bodyMedium: TextStyle(
-        fontSize: 16,
+        fontSize: 14,
         fontWeight: FontWeight.w400,
         color: AppColors.inkWarm,
       ),
       bodySmall: TextStyle(
-        fontSize: 14,
+        fontSize: 13,
         fontWeight: FontWeight.w400,
         color: AppColors.mutedWarm,
       ),
       labelLarge: TextStyle(
-        fontSize: 15,
-        fontWeight: FontWeight.w700,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
         color: AppColors.inkWarm,
       ),
       labelMedium: TextStyle(
-        fontSize: 14,
+        fontSize: 12,
         fontWeight: FontWeight.w600,
         color: AppColors.mutedWarm,
       ),
       labelSmall: TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
         letterSpacing: 0.1,
         color: AppColors.mutedWarm,
       ),
@@ -97,35 +97,47 @@ abstract final class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.r24),
+          borderRadius: BorderRadius.circular(AppRadius.r16),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.inputFill,
+        fillColor: Colors.white,
+        helperMaxLines: 2,
+        errorMaxLines: 2,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.lg,
-          vertical: 15,
+          vertical: 14,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.r16),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderRadius: BorderRadius.circular(AppRadius.r12),
+          borderSide: const BorderSide(color: AppColors.fieldBorder, width: 1.5),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.r16),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderRadius: BorderRadius.circular(AppRadius.r12),
+          borderSide: const BorderSide(color: AppColors.fieldBorder, width: 1.5),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.r16),
+          borderRadius: BorderRadius.circular(AppRadius.r12),
           borderSide: const BorderSide(color: AppColors.burgundy, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.r12),
+          borderSide: const BorderSide(color: AppColors.danger, width: 1.5),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.r12),
+          borderSide: const BorderSide(color: AppColors.danger, width: 1.5),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.burgundy,
           foregroundColor: Colors.white,
-          minimumSize: const Size.fromHeight(56),
-          shape: const StadiumBorder(),
+          minimumSize: const Size.fromHeight(48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.r12),
+          ),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -133,23 +145,29 @@ abstract final class AppTheme {
           backgroundColor: AppColors.softBurgundy,
           foregroundColor: AppColors.burgundyDark,
           elevation: 0,
-          minimumSize: const Size(0, 56),
-          shape: const StadiumBorder(),
+          minimumSize: const Size(0, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.r12),
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.burgundy,
-          side: const BorderSide(color: AppColors.burgundy),
-          minimumSize: const Size.fromHeight(56),
-          shape: const StadiumBorder(),
+          side: const BorderSide(color: AppColors.burgundy, width: 1.5),
+          minimumSize: const Size.fromHeight(48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.r12),
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColors.burgundy,
-          minimumSize: const Size(0, 56),
-          shape: const StadiumBorder(),
+          minimumSize: const Size(0, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.r12),
+          ),
         ),
       ),
       listTileTheme: const ListTileThemeData(
@@ -157,16 +175,16 @@ abstract final class AppTheme {
       ),
       chipTheme: ChipThemeData(
         shape: const StadiumBorder(),
-        side: const BorderSide(color: AppColors.border),
+        side: const BorderSide(color: AppColors.fieldBorder),
         backgroundColor: Colors.white,
-        selectedColor: AppColors.inkWarm,
+        selectedColor: AppColors.burgundy,
         labelStyle: const TextStyle(
-          fontSize: 14,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
           color: AppColors.inkWarm,
         ),
         secondaryLabelStyle: const TextStyle(
-          fontSize: 14,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
           color: Colors.white,
         ),

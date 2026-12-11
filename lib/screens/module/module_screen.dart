@@ -17,7 +17,6 @@ import '../../widgets/app_card.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_dropdown_field.dart';
 import '../../widgets/app_filter_chips.dart';
-import '../../widgets/app_search_bar.dart';
 import '../../widgets/app_snackbar.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/form_helpers.dart';
@@ -26,6 +25,8 @@ import '../../widgets/page_container.dart';
 import '../../widgets/progress_bar_paid.dart';
 import '../../widgets/skeleton_card.dart';
 import '../../widgets/status_badge.dart';
+import '../../widgets/tmds_header.dart';
+import '../../widgets/tmds_search_bar.dart';
 import 'add_material_screen.dart';
 import '../customer/add_customer_screen.dart';
 import '../service/receipt_screen.dart';
@@ -859,9 +860,16 @@ class _ModuleScreenState extends State<ModuleScreen> {
       listenable: AppData.instance,
       builder: (context, _) {
         final canEdit = _canEditCurrentModule(AppData.instance);
+        final usesTmdsHeader =
+            widget.module == AppModule.customers ||
+            widget.module == AppModule.services ||
+            widget.module == AppModule.payments ||
+            widget.module == AppModule.archives;
         return Scaffold(
           backgroundColor: AppColors.background,
-          appBar: AppBar(
+          appBar: usesTmdsHeader
+              ? null
+              : AppBar(
             automaticallyImplyLeading: false,
             leading: (!isWide && Navigator.canPop(context))
                 ? IconButton(
@@ -1022,19 +1030,52 @@ class _ModuleScreenState extends State<ModuleScreen> {
 
     final theme = Theme.of(context);
 
+    final canEditBookings = data.canEdit(AppModuleKey.bookings);
+
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.pagePad,
-            AppSpacing.sm,
-            AppSpacing.pagePad,
-            AppSpacing.sm,
+        TmdsHeader(
+          title: 'Bookings',
+          showBack: !widget.embedded,
+          bottomOverlapSpace: 26,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!canEditBookings) const StatusBadge('View only'),
+              if (canEditBookings && !widget.embedded)
+                Tooltip(
+                  message: 'Add booking',
+                  child: InkWell(
+                    onTap: _openAddCustomerAndService,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.18),
+                      ),
+                      child: const Icon(
+                        Icons.person_add_alt_1,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
-          child: AppSearchBar(
-            controller: searchController,
-            hintText: 'Search customer, vehicle, service',
-            onChanged: (_) => setState(() {}),
+        ),
+        Transform.translate(
+          offset: const Offset(0, -24),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pagePad),
+            child: TmdsSearchBar(
+              controller: searchController,
+              hintText: 'Search customer, vehicle, service',
+              onChanged: (_) => setState(() {}),
+            ),
           ),
         ),
         AppSegmentedFilter<String>(
@@ -1081,7 +1122,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                   ),
                   itemCount: items.length,
                   separatorBuilder: (_, index) =>
-                      const SizedBox(height: AppSpacing.sm),
+                      const SizedBox(height: AppSpacing.md),
                   itemBuilder: (context, index) {
                     final booking = items[index];
                     return AppCard(
@@ -1330,108 +1371,111 @@ class _ModuleScreenState extends State<ModuleScreen> {
     );
     final theme = Theme.of(context);
 
+    final canEditPayments = data.canEdit(AppModuleKey.payments);
+
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.pagePad,
-            AppSpacing.sm,
-            AppSpacing.pagePad,
-            AppSpacing.xs,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: AppCard(
-                  color: AppColors.burgundy,
-                  borderColor: Colors.transparent,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Collected',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: Colors.white70,
+        TmdsHeader(
+          title: 'Payments',
+          showBack: !widget.embedded,
+          bottomOverlapSpace: 26,
+          trailing: !canEditPayments ? const StatusBadge('View only') : null,
+        ),
+        Transform.translate(
+          offset: const Offset(0, -24),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pagePad),
+            child: Row(
+              children: [
+                Expanded(
+                  child: AppCard(
+                    color: Colors.white,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Collected',
+                          style: theme.textTheme.labelMedium,
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: MoneyText(
-                          collected,
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            color: Colors.white,
+                        const SizedBox(height: AppSpacing.xs),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: MoneyText(
+                            collected,
+                            style: theme.textTheme.displayMedium?.copyWith(
+                              color: AppColors.burgundy,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: AppCard(
-                  color: AppColors.cream,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Balance due',
-                        style: theme.textTheme.labelMedium,
-                      ),
-                      const SizedBox(height: 4),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: MoneyText(
-                          balanceDue,
-                          style: theme.textTheme.titleLarge,
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: AppCard(
+                    color: Colors.white,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Balance due',
+                          style: theme.textTheme.labelMedium,
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: AppSpacing.xs),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: MoneyText(
+                            balanceDue,
+                            style: theme.textTheme.displayMedium,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-          child: AppSegmentedFilter<String>(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pagePad),
-            selected: _paymentFilter,
-            onSelected: (val) => setState(() => _paymentFilter = val),
-            items: [
-              AppFilterChipItem(
-                value: 'All',
-                label: 'All',
-                count: data.activeBookings.length,
-              ),
-              AppFilterChipItem(
-                value: 'Paid',
-                label: 'Paid',
-                count: data.activeBookings
-                    .where((b) => b.paymentStatus == 'Paid')
-                    .length,
-              ),
-              AppFilterChipItem(
-                value: 'Partial',
-                label: 'Partial',
-                count: data.activeBookings
-                    .where((b) => b.paymentStatus == 'Partial')
-                    .length,
-              ),
-              AppFilterChipItem(
-                value: 'Unpaid',
-                label: 'Unpaid',
-                count: data.activeBookings
-                    .where((b) => b.paymentStatus == 'Unpaid')
-                    .length,
-              ),
-            ],
-          ),
+        AppSegmentedFilter<String>(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pagePad),
+          selected: _paymentFilter,
+          onSelected: (val) => setState(() => _paymentFilter = val),
+          items: [
+            AppFilterChipItem(
+              value: 'All',
+              label: 'All',
+              count: data.activeBookings.length,
+            ),
+            AppFilterChipItem(
+              value: 'Paid',
+              label: 'Paid',
+              count: data.activeBookings
+                  .where((b) => b.paymentStatus == 'Paid')
+                  .length,
+            ),
+            AppFilterChipItem(
+              value: 'Partial',
+              label: 'Partial',
+              count: data.activeBookings
+                  .where((b) => b.paymentStatus == 'Partial')
+                  .length,
+            ),
+            AppFilterChipItem(
+              value: 'Unpaid',
+              label: 'Unpaid',
+              count: data.activeBookings
+                  .where((b) => b.paymentStatus == 'Unpaid')
+                  .length,
+            ),
+          ],
         ),
+        const SizedBox(height: AppSpacing.sm),
         Expanded(
           child: filtered.isEmpty
               ? const EmptyState(
@@ -1448,7 +1492,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                   ),
                   itemCount: filtered.length,
                   separatorBuilder: (_, index) =>
-                      const SizedBox(height: AppSpacing.sm),
+                      const SizedBox(height: AppSpacing.md),
                   itemBuilder: (context, index) {
                     final booking = filtered[index];
                     final isPaid = booking.paymentStatus == 'Paid' ||
@@ -3915,41 +3959,45 @@ class _ModuleScreenState extends State<ModuleScreen> {
       return matchesSearch && matchesDate;
     }).toList();
 
+    final canEditArchives = data.canEdit(AppModuleKey.archives);
+
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.pagePad,
-            AppSpacing.sm,
-            AppSpacing.pagePad,
-            AppSpacing.sm,
-          ),
-          child: AppSearchBar(
-            controller: searchController,
-            hintText: 'Search archived customer, vehicle, service...',
-            onChanged: (_) => setState(() {}),
+        TmdsHeader(
+          title: 'Archives',
+          showBack: !widget.embedded,
+          bottomOverlapSpace: 26,
+          trailing: !canEditArchives ? const StatusBadge('View only') : null,
+        ),
+        Transform.translate(
+          offset: const Offset(0, -24),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pagePad),
+            child: TmdsSearchBar(
+              controller: searchController,
+              hintText: 'Search archived customer, vehicle, service...',
+              onChanged: (_) => setState(() {}),
+            ),
           ),
         ),
-        Padding(
+        AppSegmentedFilter<String>(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pagePad),
-          child: Container(
-            padding: const EdgeInsets.all(AppSpacing.xs),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(AppRadius.r20),
-              border: Border.all(color: AppColors.border),
+          selected: _archiveCategoryFilter,
+          onSelected: (val) => setState(() => _archiveCategoryFilter = val),
+          items: const [
+            AppFilterChipItem(
+              value: 'Customers & Services',
+              label: 'Bookings',
             ),
-            child: Row(
-              children: [
-                _buildArchiveCategoryFilterChip(
-                  'Customers & Services',
-                  displayLabel: 'Bookings',
-                ),
-                _buildArchiveCategoryFilterChip('Payments'),
-                _buildArchiveCategoryFilterChip('Employee Payouts'),
-              ],
+            AppFilterChipItem(
+              value: 'Payments',
+              label: 'Payments',
             ),
-          ),
+            AppFilterChipItem(
+              value: 'Employee Payouts',
+              label: 'Payouts',
+            ),
+          ],
         ),
         const SizedBox(height: AppSpacing.sm),
         Padding(
@@ -3957,34 +4005,49 @@ class _ModuleScreenState extends State<ModuleScreen> {
           child: Row(
             children: [
               Expanded(
-                child: AppFilterChips<String>(
-                  selected: _archiveDateFilter,
+                child: AppSegmentedFilter<String>(
+                  selected: _archiveDateRange != null ? 'Custom' : _archiveDateFilter,
                   onSelected: (val) => setState(() {
                     _archiveDateFilter = val;
                     if (val != 'Custom') {
                       _archiveDateRange = null;
                     }
                   }),
-                  items: [
-                    const AppFilterChipItem(value: 'All', label: 'All'),
-                    const AppFilterChipItem(value: 'Today', label: 'Today'),
-                    const AppFilterChipItem(
-                      value: 'This Week',
-                      label: 'This Week',
-                    ),
-                    const AppFilterChipItem(
-                      value: 'This Month',
-                      label: 'This Month',
-                    ),
-                    if (_archiveDateRange != null)
-                      const AppFilterChipItem(value: 'Custom', label: 'Custom'),
+                  items: const [
+                    AppFilterChipItem(value: 'All', label: 'All'),
+                    AppFilterChipItem(value: 'Today', label: 'Today'),
+                    AppFilterChipItem(value: 'This Week', label: 'Week'),
+                    AppFilterChipItem(value: 'This Month', label: 'Month'),
                   ],
                 ),
               ),
-              IconButton(
-                tooltip: 'Select custom date range',
-                icon: const Icon(Icons.date_range, color: AppColors.burgundy),
-                onPressed: () async {
+              const SizedBox(width: AppSpacing.sm),
+              Container(
+                decoration: BoxDecoration(
+                  color: _archiveDateRange != null
+                      ? AppColors.burgundy
+                      : Colors.white,
+                  borderRadius: BorderRadius.circular(AppRadius.r12),
+                  border: Border.all(
+                    color: _archiveDateRange != null
+                        ? AppColors.burgundy
+                        : AppColors.fieldBorder,
+                    width: 1.5,
+                  ),
+                ),
+                child: IconButton(
+                  tooltip: 'Select custom date range',
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  icon: Icon(
+                    Icons.date_range,
+                    color: _archiveDateRange != null
+                        ? Colors.white
+                        : AppColors.burgundy,
+                  ),
+                  onPressed: () async {
                   final range = await showDateRangePicker(
                     context: context,
                     firstDate: DateTime(2020),
@@ -4010,6 +4073,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                     });
                   }
                 },
+                ),
               ),
             ],
           ),
@@ -4417,42 +4481,6 @@ class _ModuleScreenState extends State<ModuleScreen> {
                 ),
         ),
       ],
-    );
-  }
-
-  Widget _buildArchiveCategoryFilterChip(
-    String value, {
-    String? displayLabel,
-  }) {
-    final isSelected = _archiveCategoryFilter == value;
-    final theme = Theme.of(context);
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _archiveCategoryFilter = value),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          constraints: const BoxConstraints(minHeight: 44),
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.sm,
-          ),
-          decoration: BoxDecoration(
-            color: isSelected ? AppColors.inkWarm : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadius.r16),
-          ),
-          child: Text(
-            displayLabel ?? value,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: isSelected ? Colors.white : AppColors.mutedWarm,
-              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-            ),
-          ),
-        ),
-      ),
     );
   }
 

@@ -59,7 +59,6 @@ class _HomeScreenState extends State<HomeScreen> {
       'Payments',
       'More',
     ];
-    final theme = Theme.of(context);
     final data = AppData.instance;
 
     return ListenableBuilder(
@@ -134,29 +133,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     Expanded(
                       child: Scaffold(
                         backgroundColor: AppColors.background,
-                        appBar: AppBar(
-                          automaticallyImplyLeading: false,
-                          title: Text(
-                            titles[effectiveIndex],
-                            style: theme.textTheme.titleLarge,
-                          ),
-                          actions: [
-                            if (canCreateBooking)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  right: AppSpacing.lg,
-                                ),
-                                child: FilledButton.icon(
-                                  onPressed: _openAddCustomer,
-                                  icon: const Icon(Icons.add_rounded, size: 20),
-                                  label: const Text('New booking'),
-                                  style: FilledButton.styleFrom(
-                                    minimumSize: const Size(0, 48),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
                         body: content,
                       ),
                     ),
@@ -169,14 +145,6 @@ class _HomeScreenState extends State<HomeScreen> {
               key: _scaffoldKey,
               extendBody: true,
               backgroundColor: AppColors.background,
-              appBar: AppBar(
-                automaticallyImplyLeading: false,
-                title: Text(
-                  titles[effectiveIndex],
-                  style: theme.textTheme.titleLarge,
-                ),
-                actions: const [],
-              ),
               body: content,
               bottomNavigationBar: FloatingNavBar(
                 selectedIndex: effectiveIndex,

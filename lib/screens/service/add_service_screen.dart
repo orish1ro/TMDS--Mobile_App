@@ -9,13 +9,14 @@ import '../../widgets/app_card.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_dropdown_field.dart';
 import '../../widgets/app_filter_chips.dart';
-import '../../widgets/app_search_bar.dart';
 import '../../widgets/app_snackbar.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/form_helpers.dart';
 import '../../widgets/money_text.dart';
 import '../../widgets/page_container.dart';
 import '../../widgets/status_badge.dart';
+import '../../widgets/tmds_header.dart';
+import '../../widgets/tmds_search_bar.dart';
 
 class AddServiceScreen extends StatefulWidget {
   const AddServiceScreen({super.key});
@@ -67,27 +68,6 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
         final canEditServices = AppData.instance.canEdit(AppModuleKey.services);
         return Scaffold(
           backgroundColor: AppColors.background,
-          appBar: AppBar(
-            automaticallyImplyLeading: false,
-            leading: (!isWide && Navigator.canPop(context))
-                ? IconButton(
-                    icon: const Icon(
-                      Icons.arrow_back,
-                      color: AppColors.inkWarm,
-                    ),
-                    tooltip: 'Back',
-                    onPressed: () => Navigator.pop(context),
-                  )
-                : null,
-            title: Text('Add Service', style: theme.textTheme.titleLarge),
-            actions: [
-              if (!canEditServices)
-                const Padding(
-                  padding: EdgeInsets.only(right: AppSpacing.md),
-                  child: StatusBadge('View only'),
-                ),
-            ],
-          ),
           floatingActionButton: canEditServices
               ? FloatingActionButton.extended(
                   onPressed: () => _showServiceDialog(context),
@@ -121,88 +101,81 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
             return service.category == _selectedCategoryFilter;
           }).toList();
 
-          return PageContainer(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.pagePad,
-                    AppSpacing.sm,
-                    AppSpacing.pagePad,
-                    AppSpacing.xs,
-                  ),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TmdsHeader(
+                title: 'Services',
+                showBack: !isWide && Navigator.canPop(context),
+                bottomOverlapSpace: 26,
+                trailing: !canEditServices
+                    ? const StatusBadge('View only')
+                    : null,
+              ),
+              Expanded(
+                child: PageContainer(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Your detailing toolkit',
-                        style: theme.textTheme.displayMedium,
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        'Master services & pricing catalog',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                // Search Bar
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.pagePad,
-                    AppSpacing.sm,
-                    AppSpacing.pagePad,
-                    AppSpacing.sm,
-                  ),
-                  child: AppSearchBar(
-                    controller: _searchController,
-                    hintText: 'Search service name or category...',
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-
-                // Category Filter Chips
-                AppFilterChips<String>(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.pagePad,
-                  ),
-                  selected: _selectedCategoryFilter,
-                  onSelected: (cat) =>
-                      setState(() => _selectedCategoryFilter = cat),
-                  items: ['All', ..._categories]
-                      .map((cat) => AppFilterChipItem(value: cat, label: cat))
-                      .toList(),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-
-              // Service List
-              Expanded(
-                child: filteredServices.isEmpty
-                    ? EmptyState(
-                        icon: Icons.miscellaneous_services_outlined,
-                        title: query.isEmpty
-                            ? 'No services found'
-                            : 'No services matching "$query"',
-                        hint: 'Add a service to your master catalog to use it in bookings.',
-                        action: canEditServices
-                            ? FilledButton.icon(
-                                onPressed: () => _showServiceDialog(context),
-                                icon: const Icon(Icons.add, size: 18),
-                                label: const Text('Add Service Now'),
-                              )
-                            : null,
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.pagePad,
-                          AppSpacing.sm,
-                          AppSpacing.pagePad,
-                          96,
+                      Transform.translate(
+                        offset: const Offset(0, -24),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.pagePad,
+                          ),
+                          child: TmdsSearchBar(
+                            controller: _searchController,
+                            hintText: 'Search service name or category...',
+                            onChanged: (_) => setState(() {}),
+                          ),
                         ),
-                        itemCount: filteredServices.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: AppSpacing.sm),
+                      ),
+
+                      // Category Filter Grid (3 columns x 2 rows)
+                      AppGridFilter<String>(
+                        columns: 3,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.pagePad,
+                        ),
+                        selected: _selectedCategoryFilter,
+                        onSelected: (cat) =>
+                            setState(() => _selectedCategoryFilter = cat),
+                        items: ['All', ..._categories]
+                            .map((cat) =>
+                                AppFilterChipItem(value: cat, label: cat))
+                            .toList(),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+
+                      // Service List
+                      Expanded(
+                        child: filteredServices.isEmpty
+                            ? EmptyState(
+                                icon: Icons.miscellaneous_services_outlined,
+                                title: query.isEmpty
+                                    ? 'No services found'
+                                    : 'No services matching "$query"',
+                                hint:
+                                    'Add a service to your master catalog to use it in bookings.',
+                                action: canEditServices
+                                    ? FilledButton.icon(
+                                        onPressed: () =>
+                                            _showServiceDialog(context),
+                                        icon: const Icon(Icons.add, size: 18),
+                                        label: const Text('Add service'),
+                                      )
+                                    : null,
+                              )
+                            : ListView.separated(
+                                padding: const EdgeInsets.fromLTRB(
+                                  AppSpacing.pagePad,
+                                  AppSpacing.sm,
+                                  AppSpacing.pagePad,
+                                  104,
+                                ),
+                                itemCount: filteredServices.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: AppSpacing.md),
                         itemBuilder: (context, index) {
                           final service = filteredServices[index];
                           final tint = _getCategoryTint(service.category);
@@ -222,9 +195,12 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
                           );
                         },
                       ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
-          ),
           );
         },
       ),
@@ -644,6 +620,15 @@ class _ServiceCard extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onDelete;
 
+  IconData _categoryIcon(String category) {
+    final lower = category.toLowerCase();
+    if (lower.contains('master')) return Icons.workspace_premium_outlined;
+    if (lower.contains('paint')) return Icons.format_paint_outlined;
+    if (lower.contains('tech')) return Icons.build_outlined;
+    if (lower.contains('detail')) return Icons.auto_awesome_outlined;
+    return Icons.local_car_wash_outlined;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -657,7 +642,7 @@ class _ServiceCard extends StatelessWidget {
         padding: const EdgeInsets.only(right: 20),
         decoration: BoxDecoration(
           color: AppColors.danger,
-          borderRadius: BorderRadius.circular(AppRadius.r24),
+          borderRadius: BorderRadius.circular(AppRadius.r16),
         ),
         child: const Icon(Icons.delete_outline, color: Colors.white),
       ),
@@ -666,10 +651,24 @@ class _ServiceCard extends StatelessWidget {
         return false; // dialog handles the actual deletion
       },
       child: AppCard(
-        padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+        padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
         onTap: onTap,
         child: Row(
           children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: categoryBg,
+                borderRadius: BorderRadius.circular(AppRadius.r12),
+              ),
+              child: Icon(
+                _categoryIcon(service.category),
+                color: categoryFg,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
             // Service info
             Expanded(
               child: Column(
@@ -677,42 +676,46 @@ class _ServiceCard extends StatelessWidget {
                 children: [
                   Text(
                     service.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall,
                   ),
-                  const SizedBox(height: 4),
-                  MoneyText(
-                    service.defaultPrice,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: AppColors.burgundy,
-                    ),
-                  ),
                   if (service.description.isNotEmpty) ...[
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
                       service.description,
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall,
                     ),
                   ],
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: categoryBg,
+                      borderRadius: BorderRadius.circular(AppRadius.r12),
+                    ),
+                    child: Text(
+                      service.category,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: categoryFg,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
-            const SizedBox(width: 10),
-
-            // Category pill
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: categoryBg,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-              ),
-              child: Text(
-                service.category,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: categoryFg,
-                  fontWeight: FontWeight.w700,
-                ),
+            const SizedBox(width: AppSpacing.sm),
+            MoneyText(
+              service.defaultPrice,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: AppColors.burgundy,
+                fontWeight: FontWeight.w700,
               ),
             ),
 

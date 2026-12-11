@@ -232,17 +232,18 @@ class _AppDropdownFieldState<T> extends FormFieldState<T> {
 
     return InkWell(
       onTap: isEnabled ? () => _openPicker(context) : null,
-      borderRadius: BorderRadius.circular(AppRadius.r16),
+      borderRadius: BorderRadius.circular(AppRadius.r12),
       child: InputDecorator(
         isEmpty: !hasSelection,
         decoration: InputDecoration(
           enabled: isEnabled,
           filled: true,
-          fillColor: isEnabled ? AppColors.inputFill : AppColors.neutralBg,
+          fillColor: isEnabled ? Colors.white : AppColors.neutralBg,
           labelText: widget.label,
-          hintText: widget.hint,
           helperText: effectiveHelper,
+          helperMaxLines: 2,
           errorText: errorText,
+          errorMaxLines: 2,
           prefixIcon: widget.prefixIcon != null
               ? Icon(
                   widget.prefixIcon,
@@ -254,18 +255,27 @@ class _AppDropdownFieldState<T> extends FormFieldState<T> {
             color: isEnabled ? AppColors.inkWarm : AppColors.muted,
           ),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppRadius.r16),
-            borderSide: const BorderSide(color: AppColors.border),
+            borderRadius: BorderRadius.circular(AppRadius.r12),
+            borderSide: const BorderSide(
+              color: AppColors.fieldBorder,
+              width: 1.5,
+            ),
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppRadius.r16),
+            borderRadius: BorderRadius.circular(AppRadius.r12),
             borderSide: BorderSide(
-              color: hasSelection ? AppColors.burgundy.withValues(alpha: 0.35) : AppColors.border,
+              color: hasSelection
+                  ? AppColors.burgundy.withValues(alpha: 0.45)
+                  : AppColors.fieldBorder,
+              width: 1.5,
             ),
           ),
           disabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppRadius.r16),
-            borderSide: const BorderSide(color: AppColors.border),
+            borderRadius: BorderRadius.circular(AppRadius.r12),
+            borderSide: const BorderSide(
+              color: AppColors.fieldBorder,
+              width: 1.5,
+            ),
           ),
         ),
         child: hasSelection
@@ -278,14 +288,16 @@ class _AppDropdownFieldState<T> extends FormFieldState<T> {
                   fontWeight: FontWeight.w600,
                 ),
               )
-            : Text(
-                widget.hint ?? '',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: AppColors.mutedWarm,
-                ),
-              ),
+            : (widget.label == null
+                ? Text(
+                    widget.hint ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.mutedWarm,
+                    ),
+                  )
+                : const SizedBox.shrink()),
       ),
     );
   }

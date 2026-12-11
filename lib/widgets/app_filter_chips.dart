@@ -15,8 +15,8 @@ class AppFilterChipItem<T> {
   final int? count;
 }
 
-/// Wrapping pill filter chips (zero horizontal scroll) with near-black
-/// ([AppColors.inkWarm]) selected state and optional item count.
+/// Single-row horizontally scrollable filter chips (never wrapping) with
+/// maroon ([AppColors.burgundy]) selected state and optional item count.
 class AppFilterChips<T> extends StatelessWidget {
   const AppFilterChips({
     required this.items,
@@ -36,17 +36,16 @@ class AppFilterChips<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
       padding: padding,
-      child: SizedBox(
-        width: double.infinity,
-        child: Wrap(
-          spacing: spacing,
-          runSpacing: AppSpacing.sm,
-          children: [
-            for (final item in items) _buildChip(theme, item),
+      child: Row(
+        children: [
+          for (int i = 0; i < items.length; i++) ...[
+            if (i > 0) SizedBox(width: spacing),
+            _buildChip(theme, items[i]),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -67,12 +66,16 @@ class AppFilterChips<T> extends StatelessWidget {
         vertical: AppSpacing.sm,
       ),
       backgroundColor: Colors.white,
-      selectedColor: AppColors.inkWarm,
+      selectedColor: AppColors.burgundy,
       side: BorderSide(
-        color: isSelected ? AppColors.inkWarm : AppColors.border,
+        color: isSelected ? AppColors.burgundy : AppColors.fieldBorder,
+        width: 1.5,
       ),
-      shape: const StadiumBorder(),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.r12),
+      ),
       labelStyle: theme.textTheme.labelMedium?.copyWith(
+        fontSize: 12,
         color: isSelected ? Colors.white : AppColors.inkWarm,
         fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
       ),
@@ -106,8 +109,9 @@ class AppSegmentedFilter<T> extends StatelessWidget {
         padding: const EdgeInsets.all(AppSpacing.xs),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(AppRadius.r20),
-          border: Border.all(color: AppColors.border),
+          borderRadius: BorderRadius.circular(AppRadius.r16),
+          border: Border.all(color: AppColors.fieldBorder, width: 1.5),
+          boxShadow: AppShadows.softCard,
         ),
         child: Row(
           children: [
@@ -127,7 +131,7 @@ class AppSegmentedFilter<T> extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: () => onSelected(item.value),
-        borderRadius: BorderRadius.circular(AppRadius.r16),
+        borderRadius: BorderRadius.circular(AppRadius.r12),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOut,
@@ -137,8 +141,8 @@ class AppSegmentedFilter<T> extends StatelessWidget {
             vertical: 6,
           ),
           decoration: BoxDecoration(
-            color: isSelected ? AppColors.inkWarm : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadius.r16),
+            color: isSelected ? AppColors.burgundy : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppRadius.r12),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -163,13 +167,119 @@ class AppSegmentedFilter<T> extends StatelessWidget {
                     maxLines: 1,
                     style: theme.textTheme.labelSmall?.copyWith(
                       fontSize: 12,
-                      color: isSelected ? Colors.white70 : AppColors.mutedWarm,
+                      color: isSelected
+                          ? Colors.white.withValues(alpha: 0.9)
+                          : AppColors.mutedWarm,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
               ],
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Fixed-column grid filter (e.g. 3 columns x 2 rows) so all categories are
+/// visible at once with no horizontal scrolling and no overflow on 360px screens.
+class AppGridFilter<T> extends StatelessWidget {
+  const AppGridFilter({
+    required this.items,
+    required this.selected,
+    required this.onSelected,
+    this.columns = 3,
+    this.padding = EdgeInsets.zero,
+    this.spacing = AppSpacing.sm,
+    super.key,
+  });
+
+  final List<AppFilterChipItem<T>> items;
+  final T selected;
+  final ValueChanged<T> onSelected;
+  final int columns;
+  final EdgeInsetsGeometry padding;
+  final double spacing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final rows = <List<AppFilterChipItem<T>>>[];
+    for (int i = 0; i < items.length; i += columns) {
+      rows.add(
+        items.sublist(
+          i,
+          (i + columns) > items.length ? items.length : i + columns,
+        ),
+      );
+    }
+
+    return Padding(
+      padding: padding,
+      child: Column(
+        children: [
+          for (int r = 0; r < rows.length; r++) ...[
+            if (r > 0) SizedBox(height: spacing),
+            Row(
+              children: [
+                for (int c = 0; c < columns; c++) ...[
+                  if (c > 0) SizedBox(width: spacing),
+                  Expanded(
+                    child: c < rows[r].length
+                        ? _buildCell(theme, rows[r][c])
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCell(ThemeData theme, AppFilterChipItem<T> item) {
+    final isSelected = item.value == selected;
+    final text = item.count != null
+        ? '${item.label} (${item.count})'
+        : item.label;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => onSelected(item.value),
+        borderRadius: BorderRadius.circular(AppRadius.r12),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xs,
+            vertical: AppSpacing.xs,
+          ),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.burgundy : Colors.white,
+            borderRadius: BorderRadius.circular(AppRadius.r12),
+            border: Border.all(
+              color: isSelected ? AppColors.burgundy : AppColors.fieldBorder,
+              width: 1.5,
+            ),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              text,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontSize: 12,
+                color: isSelected ? Colors.white : AppColors.inkWarm,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+              ),
+            ),
           ),
         ),
       ),

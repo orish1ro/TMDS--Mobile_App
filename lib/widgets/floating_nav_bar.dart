@@ -53,8 +53,8 @@ class FloatingNavBar extends StatelessWidget {
                   painter: _NotchedPillPainter(
                     radius: _radius,
                     notchRadius: 33,
-                    fillColor: Colors.white.withValues(alpha: 0.94),
-                    borderColor: AppColors.border,
+                    fillColor: Colors.white,
+                    borderColor: AppColors.fieldBorder,
                   ),
                   child: ClipPath(
                     clipper: _NotchedPillClipper(

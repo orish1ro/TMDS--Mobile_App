@@ -35,7 +35,7 @@ class _AppCardState extends State<AppCard> {
       margin: widget.margin,
       decoration: BoxDecoration(
         color: widget.color,
-        borderRadius: BorderRadius.circular(AppRadius.r24),
+        borderRadius: BorderRadius.circular(AppRadius.r16),
         border: widget.borderColor != null
             ? Border.all(color: widget.borderColor!)
             : null,
@@ -50,7 +50,7 @@ class _AppCardState extends State<AppCard> {
                 onHighlightChanged: (v) {
                   if (_pressed != v) setState(() => _pressed = v);
                 },
-                borderRadius: BorderRadius.circular(AppRadius.r24),
+                borderRadius: BorderRadius.circular(AppRadius.r16),
                 child: content,
               ),
             )

@@ -3,14 +3,15 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../services/app_data.dart';
-import '../../widgets/summary_card.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_filter_chips.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/money_text.dart';
 import '../../widgets/page_container.dart';
 import '../../widgets/skeleton_card.dart';
+import '../../widgets/stat_card.dart';
 import '../../widgets/status_badge.dart';
+import '../../widgets/tmds_header.dart';
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
@@ -77,38 +78,31 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        leading: (!isWide && Navigator.canPop(context))
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back, color: AppColors.inkWarm),
-                tooltip: 'Back',
-                onPressed: () => Navigator.pop(context),
-              )
-            : null,
-        title: Text(
-          'Reports',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-      ),
-      body: ListenableBuilder(
-        listenable: data,
-        builder: (context, _) {
-          final theme = Theme.of(context);
-          if (data.isLoading) {
-            return PageContainer(
-              child: ListView(
-                padding: const EdgeInsets.all(AppSpacing.xl),
-                children: const [
-                  SkeletonCard(height: 140, lines: 3),
-                  SizedBox(height: 14),
-                  SkeletonCard(height: 96, lines: 2),
-                  SizedBox(height: 14),
-                  SkeletonCard(height: 160, lines: 3),
-                ],
-              ),
-            );
-          }
+      body: Column(
+        children: [
+          TmdsHeader(
+            title: 'Reports',
+            showBack: !isWide && Navigator.canPop(context),
+          ),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: data,
+              builder: (context, _) {
+                final theme = Theme.of(context);
+                if (data.isLoading) {
+                  return PageContainer(
+                    child: ListView(
+                      padding: const EdgeInsets.all(AppSpacing.pagePad),
+                      children: const [
+                        SkeletonCard(height: 140, lines: 3),
+                        SizedBox(height: AppSpacing.md),
+                        SkeletonCard(height: 96, lines: 2),
+                        SizedBox(height: AppSpacing.md),
+                        SkeletonCard(height: 160, lines: 3),
+                      ],
+                    ),
+                  );
+                }
 
           // Filter bookings based on selected date range
           final filteredBookings = selectedDateRange == null
@@ -156,43 +150,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
           return PageContainer(
             child: ListView(
-              padding: const EdgeInsets.all(AppSpacing.xl),
+              padding: const EdgeInsets.all(AppSpacing.pagePad),
         children: [
-          Text(
-            'Business performance',
-            style: theme.textTheme.titleLarge,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Live overview filtered by custom calendar date range',
-            style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: AppSpacing.lg),
-
-          // Date Range Selector Button
+          // Compact Date Range Filter Card
           AppCard(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(AppSpacing.cardPad),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.date_range, color: AppColors.burgundy, size: 20),
-                    const SizedBox(width: 8),
-                    Text('Date Range Filter', style: theme.textTheme.titleSmall),
-                    const Spacer(),
-                    if (selectedDateRange != null)
-                      TextButton(
-                        onPressed: () => _setDatePreset('all'),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          minimumSize: const Size(0, 48),
-                        ),
-                        child: const Text('Reset to All Time'),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 10),
                 InkWell(
                   onTap: () async {
                     final now = DateTime.now();
@@ -223,23 +188,36 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       });
                     }
                   },
-                  borderRadius: BorderRadius.circular(AppRadius.r16),
+                  borderRadius: BorderRadius.circular(AppRadius.r12),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    constraints: const BoxConstraints(minHeight: 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.background,
-                      borderRadius: BorderRadius.circular(AppRadius.r16),
-                      border: Border.all(color: AppColors.border),
+                      borderRadius: BorderRadius.circular(AppRadius.r12),
+                      border: Border.all(
+                        color: AppColors.fieldBorder,
+                        width: 1.5,
+                      ),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.calendar_month, color: AppColors.burgundy, size: 20),
-                        const SizedBox(width: 10),
+                        const Icon(
+                          Icons.calendar_month,
+                          color: AppColors.burgundy,
+                          size: 20,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: Text(
                             selectedDateRange == null
                                 ? 'All Time (Tap to pick date range)'
                                 : _formatDateRange(selectedDateRange!),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.titleSmall?.copyWith(
                               color: selectedDateRange == null
                                   ? AppColors.mutedWarm
@@ -247,33 +225,86 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             ),
                           ),
                         ),
-                        const Icon(Icons.arrow_drop_down, color: AppColors.inkWarm),
+                        const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          color: AppColors.inkWarm,
+                        ),
                       ],
                     ),
                   ),
                 ),
-                const SizedBox(height: AppSpacing.md),
-                // Quick Preset Chips
-                AppFilterChips<String>(
+                const SizedBox(height: AppSpacing.sm),
+                // 4 equal-width segments
+                AppSegmentedFilter<String>(
                   selected: _selectedPreset,
                   onSelected: _setDatePreset,
                   items: const [
-                    AppFilterChipItem(value: '7d', label: 'Last 7 Days'),
-                    AppFilterChipItem(value: '30d', label: 'Last 30 Days'),
-                    AppFilterChipItem(value: 'month', label: 'This Month'),
-                    AppFilterChipItem(value: 'all', label: 'All Time'),
+                    AppFilterChipItem(value: '7d', label: '7 Days'),
+                    AppFilterChipItem(value: '30d', label: '30 Days'),
+                    AppFilterChipItem(value: 'month', label: 'Month'),
+                    AppFilterChipItem(value: 'all', label: 'All'),
                   ],
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpacing.md),
 
-          // Progress indicator card (matches 16 · Reports.png)
+          // 2x2 Grid of equal-size StatCards
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: StatCard(
+                    label: 'Total services',
+                    value: '$totalServicesCount',
+                    icon: Icons.car_repair_outlined,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: StatCard(
+                    label: 'Completed',
+                    value: '$completedCount',
+                    icon: Icons.check_circle_outline,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: StatCard(
+                    label: 'Collected',
+                    value: '₱${revenue.toCurrency()}',
+                    icon: Icons.payments_outlined,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: StatCard(
+                    label: 'Materials Value',
+                    value: '₱${materials.toCurrency()}',
+                    icon: Icons.inventory_2_outlined,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+
+          // Progress card
           AppCard(
             color: AppColors.cream,
-            borderColor: Colors.transparent,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.md,
+            ),
             child: ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Container(
@@ -282,7 +313,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   color: AppColors.softBurgundy,
                   borderRadius: BorderRadius.circular(AppRadius.r12),
                 ),
-                child: const Icon(Icons.insights_outlined, color: AppColors.burgundy),
+                child: const Icon(
+                  Icons.insights_outlined,
+                  color: AppColors.burgundy,
+                ),
               ),
               title: Text(
                 selectedDateRange == null
@@ -299,76 +333,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 14),
-
-          // 4 summary cards
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final cards = [
-                SummaryCard(
-                  label: 'Total services',
-                  value: '$totalServicesCount',
-                  icon: Icons.car_repair_outlined,
-                ),
-                SummaryCard(
-                  label: 'Completed',
-                  value: '$completedCount',
-                  icon: Icons.check_circle_outline,
-                ),
-                SummaryCard(
-                  label: 'Collected',
-                  value: '₱${revenue.toCurrency()}',
-                  icon: Icons.payments_outlined,
-                ),
-                SummaryCard(
-                  label: 'Materials Value',
-                  value: '₱${materials.toCurrency()}',
-                  icon: Icons.inventory_2_outlined,
-                ),
-              ];
-
-              if (constraints.maxWidth >= 600) {
-                return IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (int i = 0; i < cards.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 12),
-                        Expanded(child: cards[i]),
-                      ],
-                    ],
-                  ),
-                );
-              }
-
-              return Column(
-                children: [
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(child: cards[0]),
-                        const SizedBox(width: 12),
-                        Expanded(child: cards[1]),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(child: cards[2]),
-                        const SizedBox(width: 12),
-                        Expanded(child: cards[3]),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.xl),
 
           // Recent payment collections in selected range
           AppCard(
@@ -447,6 +412,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ),
     );
         },
+      ),
+          ),
+        ],
       ),
     );
   }

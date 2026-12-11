@@ -16,6 +16,7 @@ import '../../widgets/form_helpers.dart';
 import '../../widgets/money_text.dart';
 import '../../widgets/page_container.dart';
 import '../../widgets/status_badge.dart';
+import '../../widgets/tmds_header.dart';
 
 class AddCustomerScreen extends StatefulWidget {
   const AddCustomerScreen({super.key, this.booking});
@@ -983,7 +984,6 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return PopScope(
       canPop: _currentStep == 0,
       onPopInvokedWithResult: (didPop, result) {
@@ -993,101 +993,73 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
       },
       child: Scaffold(
         backgroundColor: AppColors.background,
-        appBar: AppBar(
-          leading: Semantics(
-            button: true,
-            label: 'Back',
-            child: IconButton(
-              tooltip: 'Back',
-              icon: const Icon(Icons.arrow_back, color: AppColors.inkWarm),
-              onPressed: _handleBackNavigation,
+        body: Column(
+          children: [
+            TmdsHeader(
+              title: widget.booking != null ? 'Edit booking' : 'New booking',
+              showBack: true,
+              onBack: _handleBackNavigation,
             ),
-          ),
-          title: Text(
-            widget.booking != null
-                ? 'Edit booking'
-                : 'New booking',
-            style: theme.textTheme.titleLarge,
-          ),
-        ),
-        body: PageContainer(
-          maxWidth: 600,
-          child: Column(
-            children: [
-              // Step Indicator (matches 09 · Customer details & 10 · Select services)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.xl,
-                  AppSpacing.md,
-                  AppSpacing.xl,
-                  AppSpacing.xs,
-                ),
-                child: Row(
+            Expanded(
+              child: PageContainer(
+                maxWidth: 600,
+                child: Column(
                   children: [
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => setState(() => _currentStep = 0),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          decoration: BoxDecoration(
-                            color: _currentStep == 0
-                                ? AppColors.softBurgundy
-                                : AppColors.softBurgundy.withValues(alpha: 0.55),
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                    // Stepper: numbered circles 1 & 2 joined by a line
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.pagePad,
+                        AppSpacing.lg,
+                        AppSpacing.pagePad,
+                        AppSpacing.xs,
+                      ),
+                      child: Row(
+                        children: [
+                          _StepNode(
+                            number: '1',
+                            label: 'Customer',
+                            isActive: _currentStep == 0,
+                            isCompleted: _currentStep > 0,
+                            onTap: () => setState(() => _currentStep = 0),
                           ),
-                          child: Text(
-                            _currentStep > 0 ? '✓ Customer' : '1 Customer',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.burgundy,
+                          Expanded(
+                            child: Container(
+                              height: 2,
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                              ),
+                              color: _currentStep > 0
+                                  ? AppColors.burgundy
+                                  : AppColors.fieldBorder,
                             ),
                           ),
-                        ),
+                          _StepNode(
+                            number: '2',
+                            label: 'Services',
+                            isActive: _currentStep == 1,
+                            isCompleted: false,
+                            onTap: () {
+                              if (_currentStep == 0 &&
+                                  _validateCustomerStepAndFocus()) {
+                                setState(() => _currentStep = 1);
+                              }
+                            },
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.md),
                     Expanded(
-                      child: GestureDetector(
-                        onTap: () {
-                          if (_currentStep == 0 &&
-                              _validateCustomerStepAndFocus()) {
-                            setState(() => _currentStep = 1);
-                          }
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          decoration: BoxDecoration(
-                            color: _currentStep == 1
-                                ? AppColors.burgundy
-                                : AppColors.neutralBg,
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                          ),
-                          child: Text(
-                            '2 Services',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: _currentStep == 1
-                                  ? Colors.white
-                                  : AppColors.mutedWarm,
-                            ),
-                          ),
-                        ),
-                      ),
+                      child: _currentStep == 0
+                          ? _buildCustomerDetailsStep()
+                          : _currentStep == 1
+                          ? _buildServiceDetailsStep()
+                          : _buildReviewSummaryStep(),
                     ),
                   ],
                 ),
               ),
-              Expanded(
-                child: _currentStep == 0
-                    ? _buildCustomerDetailsStep()
-                    : _currentStep == 1
-                    ? _buildServiceDetailsStep()
-                    : _buildReviewSummaryStep(),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
         bottomNavigationBar: _buildStickyBottomBar(context),
       ),
@@ -1290,162 +1262,136 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
               children: [
                 Text('Vehicle details', style: theme.textTheme.titleMedium),
                 const SizedBox(height: AppSpacing.md),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AppDropdownField<String>(
-                            value: _selectedBrand,
-                            hint: 'Select brand',
-                            label: 'Brand *',
-                            prefixIcon: Icons.directions_car_outlined,
-                            items: _brands
-                                .map(
-                                  (b) => DropdownMenuItem(
-                                    value: b,
-                                    child: Text(b),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: _onBrandChanged,
-                            validator: (val) => AppValidators.requiredSelection(
-                              val,
-                              message: 'Select a vehicle brand',
-                            ),
-                          ),
-                          if (_selectedBrand == 'Other' ||
-                              _selectedBrand == 'Others') ...[
-                            const SizedBox(height: 8),
-                            TextFormField(
-                              controller: _customBrandController,
-                              focusNode: _customBrandFocusNode,
-                              autofocus: true,
-                              maxLength: 40,
-                              buildCounter: AppFormHelpers.buildCounterNearLimit,
-                              textCapitalization: TextCapitalization.words,
-                              textInputAction: TextInputAction.next,
-                              decoration: const InputDecoration(
-                                labelText: 'Custom Brand *',
-                                hintText: 'Enter brand',
-                              ),
-                              validator: (val) => AppValidators.vehiclePart(
-                                val,
-                                label: 'Custom brand',
-                                required: true,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
+                AppDropdownField<String>(
+                  value: _selectedBrand,
+                  hint: 'Select brand',
+                  label: 'Brand *',
+                  prefixIcon: Icons.directions_car_outlined,
+                  items: _brands
+                      .map(
+                        (b) => DropdownMenuItem(
+                          value: b,
+                          child: Text(b),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: _onBrandChanged,
+                  validator: (val) => AppValidators.requiredSelection(
+                    val,
+                    message: 'Select a vehicle brand',
+                  ),
+                ),
+                if (_selectedBrand == 'Other' ||
+                    _selectedBrand == 'Others') ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  TextFormField(
+                    controller: _customBrandController,
+                    focusNode: _customBrandFocusNode,
+                    autofocus: true,
+                    maxLength: 40,
+                    buildCounter: AppFormHelpers.buildCounterNearLimit,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      labelText: 'Custom Brand *',
+                      hintText: 'Enter brand',
                     ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AppDropdownField<String>(
-                            key: ValueKey('model_$_selectedBrand'),
-                            value: _selectedBrand == null
-                                ? null
-                                : (currentModels.contains(_selectedModel)
-                                      ? _selectedModel
-                                      : null),
-                            hint: 'Select model',
-                            label: 'Model *',
-                            prefixIcon: Icons.directions_car_filled_outlined,
-                            enabled: _selectedBrand != null,
-                            disabledHelperText: 'Choose a brand first',
-                            items: _selectedBrand == null
-                                ? const []
-                                : currentModels
-                                      .map(
-                                        (m) => DropdownMenuItem(
-                                          value: m,
-                                          child: Text(m),
-                                        ),
-                                      )
-                                      .toList(),
-                            onChanged: _selectedBrand == null
-                                ? null
-                                : (val) {
-                                    if (val != null) {
-                                      setState(() => _selectedModel = val);
-                                    }
-                                  },
-                            validator: (val) => AppValidators.requiredSelection(
-                              val,
-                              message: 'Select a vehicle model',
-                            ),
-                          ),
-                          if (_selectedModel == 'Other' ||
-                              _selectedModel == 'Others') ...[
-                            const SizedBox(height: 8),
-                            TextFormField(
-                              controller: _customModelController,
-                              focusNode: _customModelFocusNode,
-                              autofocus: true,
-                              maxLength: 40,
-                              buildCounter: AppFormHelpers.buildCounterNearLimit,
-                              textCapitalization: TextCapitalization.words,
-                              textInputAction: TextInputAction.next,
-                              decoration: const InputDecoration(
-                                labelText: 'Custom Model *',
-                                hintText: 'Enter model',
-                              ),
-                              validator: (val) => AppValidators.vehiclePart(
-                                val,
-                                label: 'Custom model',
-                                required: true,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
+                    validator: (val) => AppValidators.vehiclePart(
+                      val,
+                      label: 'Custom brand',
+                      required: true,
                     ),
-                  ],
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.md),
+                AppDropdownField<String>(
+                  key: ValueKey('model_$_selectedBrand'),
+                  value: _selectedBrand == null
+                      ? null
+                      : (currentModels.contains(_selectedModel)
+                            ? _selectedModel
+                            : null),
+                  hint: 'Select model',
+                  label: 'Model *',
+                  prefixIcon: Icons.directions_car_filled_outlined,
+                  enabled: _selectedBrand != null,
+                  disabledHelperText: 'Choose a brand first',
+                  items: _selectedBrand == null
+                      ? const []
+                      : currentModels
+                            .map(
+                              (m) => DropdownMenuItem(
+                                value: m,
+                                child: Text(m),
+                              ),
+                            )
+                            .toList(),
+                  onChanged: _selectedBrand == null
+                      ? null
+                      : (val) {
+                          if (val != null) {
+                            setState(() => _selectedModel = val);
+                          }
+                        },
+                  validator: (val) => AppValidators.requiredSelection(
+                    val,
+                    message: 'Select a vehicle model',
+                  ),
+                ),
+                if (_selectedModel == 'Other' ||
+                    _selectedModel == 'Others') ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  TextFormField(
+                    controller: _customModelController,
+                    focusNode: _customModelFocusNode,
+                    autofocus: true,
+                    maxLength: 40,
+                    buildCounter: AppFormHelpers.buildCounterNearLimit,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      labelText: 'Custom Model *',
+                      hintText: 'Enter model',
+                    ),
+                    validator: (val) => AppValidators.vehiclePart(
+                      val,
+                      label: 'Custom model',
+                      required: true,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.md),
+                TextFormField(
+                  controller: _plateController,
+                  focusNode: _plateFocusNode,
+                  textCapitalization: TextCapitalization.characters,
+                  textInputAction: TextInputAction.next,
+                  inputFormatters: AppFormatters.uppercasePlate(),
+                  decoration: const InputDecoration(
+                    labelText: 'Plate number (Optional)',
+                    hintText: 'e.g. ABC 1234',
+                    helperText: 'ABC 1234, 123 ABC, or 1234 AB',
+                    helperMaxLines: 2,
+                  ),
+                  validator: AppValidators.phPlate,
                 ),
                 const SizedBox(height: AppSpacing.md),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _plateController,
-                        focusNode: _plateFocusNode,
-                        textCapitalization: TextCapitalization.characters,
-                        textInputAction: TextInputAction.next,
-                        inputFormatters: AppFormatters.uppercasePlate(),
-                        decoration: const InputDecoration(
-                          labelText: 'Plate number (Optional)',
-                          hintText: 'e.g. ABC 1234',
-                          helperText: 'ABC 1234, 123 ABC, or 1234 AB',
-                        ),
-                        validator: AppValidators.phPlate,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _colorController,
-                        focusNode: _colorFocusNode,
-                        maxLength: 40,
-                        buildCounter: AppFormHelpers.buildCounterNearLimit,
-                        textCapitalization: TextCapitalization.words,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'Color (Optional)',
-                          hintText: 'e.g. Black',
-                        ),
-                        validator: (val) => AppValidators.vehiclePart(
-                          val,
-                          label: 'Color',
-                          required: false,
-                        ),
-                      ),
-                    ),
-                  ],
+                TextFormField(
+                  controller: _colorController,
+                  focusNode: _colorFocusNode,
+                  maxLength: 40,
+                  buildCounter: AppFormHelpers.buildCounterNearLimit,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(
+                    labelText: 'Color (Optional)',
+                    hintText: 'e.g. Black',
+                  ),
+                  validator: (val) => AppValidators.vehiclePart(
+                    val,
+                    label: 'Color',
+                    required: false,
+                  ),
                 ),
               ],
             ),
@@ -2016,6 +1962,86 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _StepNode extends StatelessWidget {
+  const _StepNode({
+    required this.number,
+    required this.label,
+    required this.isActive,
+    required this.isCompleted,
+    required this.onTap,
+  });
+
+  final String number;
+  final String label;
+  final bool isActive;
+  final bool isCompleted;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final highlighted = isActive || isCompleted;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.r12),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xs,
+            vertical: AppSpacing.xs,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isActive
+                      ? AppColors.burgundy
+                      : isCompleted
+                      ? AppColors.softBurgundy
+                      : Colors.white,
+                  border: Border.all(
+                    color: highlighted
+                        ? AppColors.burgundy
+                        : AppColors.fieldBorder,
+                    width: 1.5,
+                  ),
+                ),
+                child: isCompleted
+                    ? const Icon(
+                        Icons.check_rounded,
+                        size: 16,
+                        color: AppColors.burgundy,
+                      )
+                    : Text(
+                        number,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: isActive ? Colors.white : AppColors.mutedWarm,
+                        ),
+                      ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                label,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: highlighted ? AppColors.burgundy : AppColors.mutedWarm,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

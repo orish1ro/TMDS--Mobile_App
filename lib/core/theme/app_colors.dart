@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
 abstract final class AppColors {
-  static const burgundy = Color(0xff8b0d1b);
-  static const burgundyDark = Color(0xff5c0913);
+  static const burgundy = Color(0xff8a0f1e);
+  static const burgundyDark = Color(0xff570913);
   static const burgundyLight = Color(0xfffdf2f3);
-  static const ink = Color(0xff1e293b);
-  static const paper = Color(0xfff8fafc);
-  static const muted = Color(0xff64748b);
-  static const border = Color(0xffe2e8f0);
+  static const ink = Color(0xff1a1719);
+  static const paper = Color(0xfff3f1f0);
+  static const muted = Color(0xff5f585b);
+  static const border = Color(0xffcbc3c0);
+  static const fieldBorder = Color(0xffcbc3c0);
 
   // Status colors matching Figma
   static const statusInProgressBg = Color(0xfffff7ed);
@@ -29,9 +30,9 @@ abstract final class AppColors {
   static const navIndicator = Color(0xffffe8e9);
 
   // 2026 Palette Tokens
-  static const background = Color(0xfff7f4f2);
-  static const inkWarm = Color(0xff17141a);
-  static const mutedWarm = Color(0xff6b6570);
+  static const background = Color(0xfff3f1f0);
+  static const inkWarm = Color(0xff1a1719);
+  static const mutedWarm = Color(0xff5f585b);
   static const softBurgundy = Color(0xfff9e3e5);
 
   static const successBg = Color(0xffecfdf5);

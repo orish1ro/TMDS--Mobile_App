@@ -29,7 +29,8 @@ class EmptyState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.all(AppSpacing.md),
+              width: 56,
+              height: 56,
               decoration: const BoxDecoration(
                 color: AppColors.softBurgundy,
                 shape: BoxShape.circle,
@@ -40,7 +41,7 @@ class EmptyState extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium,
+              style: theme.textTheme.titleSmall,
             ),
             if (hint != null && hint!.isNotEmpty) ...[
               const SizedBox(height: AppSpacing.xs),
