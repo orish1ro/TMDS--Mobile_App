@@ -1188,7 +1188,10 @@ class _ModuleScreenState extends State<ModuleScreen> {
                       AppModuleKey.bookings,
                     );
                     final showComplete =
-                        canEditBookings && booking.serviceStatus == 'Working';
+                        canEditBookings &&
+                        (booking.serviceStatus == 'Working' ||
+                            booking.serviceStatus == 'In Progress' ||
+                            booking.serviceStatus == 'In-Progress');
                     final showArchive =
                         canEditBookings &&
                         booking.serviceStatus == 'Completed' &&

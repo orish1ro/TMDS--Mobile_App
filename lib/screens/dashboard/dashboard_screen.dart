@@ -131,18 +131,19 @@ class DashboardScreen extends StatelessWidget {
           );
         }
 
-        final revenue = data.bookings.fold<double>(
+        final active = data.activeBookings;
+        final revenue = active.fold<double>(
           0,
           (sum, b) => sum + b.actualAmountPaid,
         );
-        final balanceDue = data.bookings.fold<double>(
+        final balanceDue = active.fold<double>(
           0,
           (sum, b) => sum + b.balance,
         );
-        final pendingCount = data.bookings
+        final pendingCount = active
             .where((b) => b.serviceStatus == 'Pending')
             .length;
-        final workingCount = data.bookings
+        final workingCount = active
             .where(
               (b) =>
                   b.serviceStatus == 'In-Progress' ||
@@ -151,7 +152,7 @@ class DashboardScreen extends StatelessWidget {
             )
             .length;
 
-        final needsAttention = (data.bookings
+        final needsAttention = (active
                 .where((b) => b.serviceStatus == 'Pending' || b.balance > 0)
                 .toList()
               ..sort((a, b) => b.createdAt.compareTo(a.createdAt)))

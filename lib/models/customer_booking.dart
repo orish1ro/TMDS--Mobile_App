@@ -64,7 +64,7 @@ class CustomerBooking {
 
   double get balance {
     final rem = totalAmount - actualAmountPaid;
-    return rem < 0 ? 0 : rem;
+    return rem < 0.005 ? 0.0 : (rem * 100).round() / 100.0;
   }
 
   // Total commissions across all individual services for this customer
@@ -141,7 +141,10 @@ class CustomerBooking {
     DateTime? date,
     String? referenceNumber,
   }) {
-    actualAmountPaid += amount;
+    actualAmountPaid = ((actualAmountPaid + amount) * 100).round() / 100.0;
+    if (totalAmount > 0 && (totalAmount - actualAmountPaid).abs() < 0.005) {
+      actualAmountPaid = (totalAmount * 100).round() / 100.0;
+    }
     paymentHistory.insert(
       0,
       PaymentTransaction(

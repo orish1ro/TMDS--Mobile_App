@@ -82,7 +82,9 @@ class _HomeScreenState extends State<HomeScreen> {
         return LayoutBuilder(
           builder: (context, constraints) {
             final isWide = constraints.maxWidth >= 900;
-            final bottomInset = isWide ? 0.0 : 112.0;
+            final bottomInset = isWide
+                ? 0.0
+                : 100.0 + MediaQuery.paddingOf(context).bottom;
 
             final pages = [
               DashboardScreen(

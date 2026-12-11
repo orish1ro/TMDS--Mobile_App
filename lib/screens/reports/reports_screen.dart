@@ -117,10 +117,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   );
                 }
 
-          // Filter bookings based on selected date range
+          // Filter active bookings based on selected date range
           final filteredBookings = selectedDateRange == null
-              ? data.bookings
-              : data.bookings.where((b) {
+              ? data.activeBookings
+              : data.activeBookings.where((b) {
                   final start = DateTime(
                     selectedDateRange!.start.year,
                     selectedDateRange!.start.month,

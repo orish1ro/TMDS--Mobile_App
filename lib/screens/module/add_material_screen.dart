@@ -77,6 +77,9 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
     _receiptNameCtrl.dispose();
     _overallPriceCtrl.dispose();
     _supplierCtrl.dispose();
+    _nameFocus.dispose();
+    _supplierFocus.dispose();
+    _priceFocus.dispose();
     super.dispose();
   }
 
@@ -347,7 +350,16 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
                                         borderRadius: BorderRadius.circular(
                                           AppRadius.r16,
                                         ),
-                                        child: Image.file(File(receiptPath!)),
+                                        child: Image.file(
+                                          File(receiptPath!),
+                                          errorBuilder: (_, _, _) => Container(
+                                            height: 120,
+                                            color: AppColors.ofField(context),
+                                            child: const Center(
+                                              child: Text('Photo not available'),
+                                            ),
+                                          ),
+                                        ),
                                       ),
                               ),
                               actions: [
@@ -376,6 +388,16 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
                                     width: 44,
                                     height: 44,
                                     fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => Container(
+                                      width: 44,
+                                      height: 44,
+                                      color: AppColors.ofField(context),
+                                      child: Icon(
+                                        Icons.receipt_long_outlined,
+                                        color: AppColors.ofMuted(context),
+                                        size: 22,
+                                      ),
+                                    ),
                                   ),
                           ),
                         ),
@@ -397,6 +419,8 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
                         final picker = ImagePicker();
                         final image = await picker.pickImage(
                           source: ImageSource.gallery,
+                          maxWidth: 1600,
+                          imageQuality: 80,
                         );
                         if (image == null || !context.mounted) return;
                         final bytesLen = await image.length();

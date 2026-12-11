@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tmds_app/core/utils/currency_format.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -56,7 +57,6 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   bool _refreshQueued = false;
 
   AppData._() {
-    _initMasterServices();
     try {
       WidgetsBinding.instance.addObserver(this);
     } catch (_) {
@@ -264,19 +264,18 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
         if (!silent) employeePayouts.clear();
       }
 
-      // Load master services if table exists
+      // Load master services
       try {
         final msRes = await client.from('master_services').select();
-        if (msRes.isNotEmpty) {
-          masterServices.clear();
-          for (final map in msRes) {
-            masterServices.add(MasterService.fromMap(map));
-          }
+        masterServices.clear();
+        for (final map in msRes) {
+          masterServices.add(MasterService.fromMap(map));
         }
       } catch (_) {
         if (canView(AppModuleKey.services) || canEdit(AppModuleKey.bookings)) {
           failedTables.add('services');
         }
+        if (!silent) masterServices.clear();
       }
 
       // Load custom vehicle brands and models
@@ -332,7 +331,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
 
       _startRealtimeSubscriptions();
     } catch (e) {
-      debugPrint('Supabase initialize overall error: $e');
+      if (kDebugMode) debugPrint('Supabase initialize overall error: $e');
     } finally {
       _isRefreshing = false;
     }
@@ -407,6 +406,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     payments.clear();
     employeePayouts.clear();
     employees.clear();
+    masterServices.clear();
     _safeVehicleOptions.clear();
     currentProfile = null;
     lastPermissionError = null;
@@ -586,54 +586,6 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     _safeVehicleOptions.add((brand: cleanBrand, model: cleanModel));
     notifyListeners();
     return null;
-  }
-
-  void _initMasterServices() {
-    masterServices.addAll([
-      MasterService(
-        id: 'ms_1',
-        name: 'Exterior Detailing',
-        defaultPrice: 3000,
-        category: 'Car Detailer',
-        description: 'Comprehensive exterior hand wash, buff, and wax',
-      ),
-      MasterService(
-        id: 'ms_2',
-        name: 'Interior Deep Cleaning',
-        defaultPrice: 2500,
-        category: 'Car Detailer',
-        description:
-            'Deep vacuum, upholstery shampoo, and leather conditioning',
-      ),
-      MasterService(
-        id: 'ms_3',
-        name: 'Ceramic Coating',
-        defaultPrice: 8500,
-        category: 'Master Detailer',
-        description: '9H nano-ceramic multi-year protective coating',
-      ),
-      MasterService(
-        id: 'ms_4',
-        name: 'Full Body Paint',
-        defaultPrice: 60000,
-        category: 'Car Painter',
-        description: 'Complete exterior strip and multi-coat oven bake paint',
-      ),
-      MasterService(
-        id: 'ms_5',
-        name: 'Panel Touch-up & Repaint',
-        defaultPrice: 3500,
-        category: 'Car Painter',
-        description: 'Single panel scratch removal and color-matched repaint',
-      ),
-      MasterService(
-        id: 'ms_6',
-        name: 'Engine Bay Cleaning',
-        defaultPrice: 1500,
-        category: 'Technician',
-        description: 'Degrease, steam clean, and engine dressing',
-      ),
-    ]);
   }
 
   Future<String?> addMasterService(MasterService service) async {
@@ -837,7 +789,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     if (paymentAmount <= 0) return 'Payment amount must be greater than zero';
 
     final booking = bookings[bIndex];
-    if (paymentAmount > booking.balance) {
+    if (paymentAmount > booking.balance + 0.005) {
       return 'Payment cannot be greater than the remaining balance (₱${booking.balance.toCurrency()})';
     }
 
