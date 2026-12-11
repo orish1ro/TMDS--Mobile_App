@@ -11,6 +11,7 @@ class AppSearchBar extends StatelessWidget {
     this.onClear,
     this.semanticLabel,
     this.autofocus = false,
+    this.showBorder = false,
     super.key,
   });
 
@@ -20,6 +21,7 @@ class AppSearchBar extends StatelessWidget {
   final VoidCallback? onClear;
   final String? semanticLabel;
   final bool autofocus;
+  final bool showBorder;
 
   @override
   Widget build(BuildContext context) {
@@ -69,11 +71,15 @@ class AppSearchBar extends StatelessWidget {
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadius.r16),
-                borderSide: BorderSide.none,
+                borderSide: showBorder
+                    ? BorderSide(color: AppColors.ofBorder(context))
+                    : BorderSide.none,
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadius.r16),
-                borderSide: BorderSide.none,
+                borderSide: showBorder
+                    ? BorderSide(color: AppColors.ofBorder(context))
+                    : BorderSide.none,
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadius.r16),

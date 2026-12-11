@@ -19,6 +19,8 @@ class AppDropdownField<T> extends FormField<T> {
     this.disabledHelperText,
     this.prefixIcon,
     this.sheetTitle,
+    this.showSearch,
+    this.onAddOption,
     super.enabled = true,
     super.autovalidateMode,
     super.key,
@@ -39,6 +41,8 @@ class AppDropdownField<T> extends FormField<T> {
   final String? disabledHelperText;
   final IconData? prefixIcon;
   final String? sheetTitle;
+  final bool? showSearch;
+  final Future<String?> Function(String value)? onAddOption;
 
   @override
   FormFieldState<T> createState() => _AppDropdownFieldState<T>();
@@ -70,11 +74,16 @@ class _AppDropdownFieldState<T> extends FormFieldState<T> {
     return item.value?.toString() ?? '';
   }
 
+  String _normalizeText(String text) =>
+      text.trim().replaceAll(RegExp(r'\s+'), ' ');
+
   Future<void> _openPicker(BuildContext context) async {
     final searchCtrl = TextEditingController();
-    final showSearch = widget.items.length > 8;
+    final showSearch = widget.showSearch ?? widget.items.length > 8;
     final title =
         widget.sheetTitle ?? widget.label ?? widget.hint ?? 'Select option';
+    var isAdding = false;
+    String? addError;
 
     await showAppBottomSheet<void>(
       context: context,
@@ -82,15 +91,35 @@ class _AppDropdownFieldState<T> extends FormFieldState<T> {
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
             final theme = Theme.of(ctx);
-            final query = searchCtrl.text.trim().toLowerCase();
+            final media = MediaQuery.of(ctx);
+            final maxSheetHeight =
+                (media.size.height - media.viewInsets.bottom - 72).clamp(
+              220.0,
+              media.size.height * 0.72,
+            );
+            final normalizedTyped = _normalizeText(searchCtrl.text);
+            final query = normalizedTyped.toLowerCase();
             final filtered = widget.items.where((item) {
               if (query.isEmpty) return true;
-              return _extractItemLabel(item).toLowerCase().contains(query);
+              return _normalizeText(_extractItemLabel(item))
+                  .toLowerCase()
+                  .contains(query);
             }).toList();
+            final hasExactMatch = query.isEmpty ||
+                widget.items.any(
+                  (item) =>
+                      _normalizeText(_extractItemLabel(item)).toLowerCase() ==
+                      query,
+                );
+            final canShowAddRow = widget.onAddOption != null &&
+                normalizedTyped.isNotEmpty &&
+                !hasExactMatch &&
+                query != 'other' &&
+                query != 'others';
 
             return ConstrainedBox(
               constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(ctx).height * 0.72,
+                maxHeight: maxSheetHeight,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -107,7 +136,8 @@ class _AppDropdownFieldState<T> extends FormFieldState<T> {
                       IconButton(
                         tooltip: 'Close',
                         icon: const Icon(Icons.close_rounded),
-                        onPressed: () => Navigator.pop(sheetCtx),
+                        onPressed:
+                            isAdding ? null : () => Navigator.pop(sheetCtx),
                       ),
                     ],
                   ),
@@ -116,91 +146,206 @@ class _AppDropdownFieldState<T> extends FormFieldState<T> {
                     AppSearchBar(
                       controller: searchCtrl,
                       hintText: 'Search...',
-                      onChanged: (_) => setSheetState(() {}),
+                      showBorder: true,
+                      onChanged: (_) => setSheetState(() {
+                        addError = null;
+                      }),
                     ),
                   ],
-                  const SizedBox(height: AppSpacing.sm),
-                  Flexible(
-                    child: filtered.isEmpty
-                        ? Padding(
-                            padding: const EdgeInsets.all(AppSpacing.xl),
-                            child: Text(
-                              'No matching options',
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: AppColors.mutedWarm,
+                  if (canShowAddRow) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.ofSoftBurgundy(ctx),
+                        borderRadius: BorderRadius.circular(AppRadius.r12),
+                        border: Border.all(
+                          color: AppColors.ofMaroonAccent(ctx),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(AppRadius.r12),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(AppRadius.r12),
+                          onTap: isAdding
+                              ? null
+                              : () async {
+                                  setSheetState(() {
+                                    isAdding = true;
+                                    addError = null;
+                                  });
+                                  final err = await widget.onAddOption!(
+                                    normalizedTyped,
+                                  );
+                                  if (!sheetCtx.mounted) return;
+                                  if (err != null) {
+                                    setSheetState(() {
+                                      isAdding = false;
+                                      addError = err;
+                                    });
+                                    return;
+                                  }
+                                  Navigator.pop(sheetCtx);
+                                },
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 52),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.lg,
+                                vertical: AppSpacing.sm,
+                              ),
+                              child: Row(
+                                children: [
+                                  if (isAdding) ...[
+                                    SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: AppColors.ofMaroonAccent(ctx),
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.md),
+                                  ],
+                                  Expanded(
+                                    child: Text(
+                                      "+ Add '$normalizedTyped'",
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.ofMaroonAccent(ctx),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          )
-                        : ListView.separated(
-                            shrinkWrap: true,
-                            itemCount: filtered.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: AppSpacing.xs),
-                            itemBuilder: (context, index) {
-                              final item = filtered[index];
-                              final isSelected = item.value == value;
-                              final itemLabel = _extractItemLabel(item);
-                              return Material(
-                                color: isSelected
-                                    ? AppColors.ofSoftBurgundy(ctx)
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.r16,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (addError != null) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        addError!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.danger,
+                        ),
+                      ),
+                    ],
+                  ],
+                  if (filtered.isNotEmpty || !canShowAddRow) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Flexible(
+                      child: filtered.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.all(AppSpacing.xl),
+                              child: Text(
+                                'No matching options',
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: AppColors.ofMuted(ctx),
                                 ),
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.r16,
-                                  ),
-                                  onTap: () {
-                                    didChange(item.value);
-                                    widget._onChanged?.call(item.value);
-                                    Navigator.pop(sheetCtx);
-                                  },
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      minHeight: 56,
+                              ),
+                            )
+                          : ListView.separated(
+                              shrinkWrap: true,
+                              itemCount: filtered.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: AppSpacing.sm),
+                              itemBuilder: (context, index) {
+                                final item = filtered[index];
+                                final isSelected = item.value == value;
+                                final itemLabel = _extractItemLabel(item);
+                                return Container(
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? AppColors.ofSoftBurgundy(ctx)
+                                        : AppColors.ofCard(ctx),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.r12,
                                     ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: AppSpacing.lg,
-                                        vertical: AppSpacing.sm,
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? AppColors.ofMaroonAccent(ctx)
+                                          : AppColors.ofBorder(ctx),
+                                      width: isSelected ? 1.5 : 1.0,
+                                    ),
+                                  ),
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.r12,
+                                    ),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.r12,
                                       ),
-                                      child: Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              itemLabel,
-                                              style: theme.textTheme.bodyMedium
-                                                  ?.copyWith(
+                                      onTap: isAdding
+                                          ? null
+                                          : () {
+                                              didChange(item.value);
+                                              widget._onChanged
+                                                  ?.call(item.value);
+                                              Navigator.pop(sheetCtx);
+                                            },
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          minHeight: 52,
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: AppSpacing.lg,
+                                            vertical: AppSpacing.sm,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  itemLabel,
+                                                  style: theme
+                                                      .textTheme
+                                                      .bodyMedium
+                                                      ?.copyWith(
                                                     fontWeight: isSelected
                                                         ? FontWeight.w700
                                                         : FontWeight.w500,
                                                     color: isSelected
-                                                        ? AppColors.ofMaroonAccent(ctx)
+                                                        ? AppColors
+                                                            .ofMaroonAccent(
+                                                            ctx,
+                                                          )
                                                         : AppColors.ofInk(ctx),
                                                   ),
-                                            ),
+                                                ),
+                                              ),
+                                              if (isSelected) ...[
+                                                const SizedBox(
+                                                  width: AppSpacing.sm,
+                                                ),
+                                                Icon(
+                                                  Icons.check_rounded,
+                                                  color:
+                                                      AppColors.ofMaroonAccent(
+                                                    ctx,
+                                                  ),
+                                                  size: 22,
+                                                ),
+                                              ],
+                                            ],
                                           ),
-                                          if (isSelected) ...[
-                                            const SizedBox(
-                                              width: AppSpacing.sm,
-                                            ),
-                                            Icon(
-                                              Icons.check_rounded,
-                                              color: AppColors.ofMaroonAccent(ctx),
-                                              size: 22,
-                                            ),
-                                          ],
-                                        ],
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              );
-                            },
-                          ),
-                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
                 ],
               ),
             );

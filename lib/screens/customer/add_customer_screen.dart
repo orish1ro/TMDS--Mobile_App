@@ -58,47 +58,18 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
   bool _isSaving = false;
   String? _servicesError;
 
-  final List<String> _brands = [
-    'Toyota',
-    'Honda',
-    'Mitsubishi',
-    'Ford',
-    'Nissan',
-    'Hyundai',
-    'Kia',
-    'Mazda',
-    'Subaru',
-    'Suzuki',
-    'Other',
-    'Others',
-  ];
-
-  final Map<String, List<String>> _modelsByBrand = {
-    'Toyota': [
-      'Fortuner',
-      'Vios',
-      'Innova',
-      'Hilux',
-      'Corolla Cross',
-      'Wigo',
-      'Avanza',
-      'Other',
-    ],
-    'Honda': ['Civic', 'CR-V', 'City', 'BR-V', 'HR-V', 'Brio', 'Other'],
-    'Mitsubishi': ['Mirage', 'Montero Sport', 'Xpander', 'Strada', 'Other'],
-    'Ford': ['Ranger', 'Everest', 'Territory', 'Explorer', 'Other'],
-    'Nissan': ['Navara', 'Terra', 'Almera', 'Livina', 'Other'],
-    'Hyundai': ['Tucson', 'Staria', 'Creta', 'Accent', 'Other'],
-    'Kia': ['Seltos', 'Carnival', 'Stonic', 'Sonet', 'Other'],
-  };
-
   // Step 2: Services Details (Starts empty until admin adds them)
   final List<ServiceItem> _selectedServices = [];
   late final TextEditingController _paymentInputController;
 
+  void _onAppDataChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    AppData.instance.addListener(_onAppDataChanged);
     final b = widget.booking;
     if (b != null) {
       _nameController.text = b.customerName;
@@ -111,16 +82,25 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
         text: b.actualAmountPaid.toCurrency(),
       );
 
-      if (_brands.contains(b.brand)) {
-        _selectedBrand = b.brand;
+      final brands = AppData.instance.vehicleBrands;
+      final matchedBrand = brands.cast<String?>().firstWhere(
+        (item) => item!.toLowerCase() == b.brand.trim().toLowerCase(),
+        orElse: () => null,
+      );
+      if (matchedBrand != null) {
+        _selectedBrand = matchedBrand;
       } else if (b.brand.isNotEmpty) {
         _selectedBrand = 'Other';
         _customBrandController.text = b.brand;
       }
 
-      final models = _modelsByBrand[_selectedBrand] ?? ['Other'];
-      if (models.contains(b.model)) {
-        _selectedModel = b.model;
+      final models = AppData.instance.modelsForBrand(_selectedBrand);
+      final matchedModel = models.cast<String?>().firstWhere(
+        (item) => item!.toLowerCase() == b.model.trim().toLowerCase(),
+        orElse: () => null,
+      );
+      if (matchedModel != null) {
+        _selectedModel = matchedModel;
       } else if (b.model.isNotEmpty) {
         _selectedModel = 'Other';
         _customModelController.text = b.model;
@@ -134,6 +114,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
 
   @override
   void dispose() {
+    AppData.instance.removeListener(_onAppDataChanged);
     _nameController.dispose();
     _phoneController.dispose();
     _addressController.dispose();
@@ -801,7 +782,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
     );
   }
 
-  void _saveCustomerAndServices() {
+  Future<void> _saveCustomerAndServices() async {
     if (_isSaving) return;
     final isBrandOther =
         _selectedBrand == 'Other' || _selectedBrand == 'Others';
@@ -1211,8 +1192,8 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
   // TAB 1: CUSTOMER DETAILS
   // ==========================================================
   Widget _buildCustomerDetailsStep() {
-    final currentModels =
-        _modelsByBrand[_selectedBrand] ?? ['Standard', 'Other'];
+    final brands = AppData.instance.vehicleBrands;
+    final currentModels = AppData.instance.modelsForBrand(_selectedBrand);
     final theme = Theme.of(context);
 
     return Form(
@@ -1299,8 +1280,10 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                   value: _selectedBrand,
                   hint: 'Select brand',
                   label: 'Brand *',
+                  sheetTitle: 'Select brand',
+                  showSearch: true,
                   prefixIcon: Icons.directions_car_outlined,
-                  items: _brands
+                  items: brands
                       .map(
                         (b) => DropdownMenuItem(
                           value: b,
@@ -1309,6 +1292,20 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                       )
                       .toList(),
                   onChanged: _onBrandChanged,
+                  onAddOption: (newBrand) async {
+                    final err = await AppData.instance.addVehicleBrand(
+                      newBrand,
+                    );
+                    if (err != null) return err;
+                    final clean =
+                        newBrand.trim().replaceAll(RegExp(r'\s+'), ' ');
+                    final matched = AppData.instance.vehicleBrands.firstWhere(
+                      (b) => b.toLowerCase() == clean.toLowerCase(),
+                      orElse: () => clean,
+                    );
+                    _onBrandChanged(matched);
+                    return null;
+                  },
                   validator: (val) => AppValidators.requiredSelection(
                     val,
                     message: 'Select a vehicle brand',
@@ -1346,6 +1343,8 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                             : null),
                   hint: 'Select model',
                   label: 'Model *',
+                  sheetTitle: 'Select model',
+                  showSearch: true,
                   prefixIcon: Icons.directions_car_filled_outlined,
                   enabled: _selectedBrand != null,
                   disabledHelperText: 'Choose a brand first',
@@ -1365,6 +1364,25 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                           if (val != null) {
                             setState(() => _selectedModel = val);
                           }
+                        },
+                  onAddOption: _selectedBrand == null
+                      ? null
+                      : (newModel) async {
+                          final err = await AppData.instance.addVehicleModel(
+                            _selectedBrand!,
+                            newModel,
+                          );
+                          if (err != null) return err;
+                          final clean =
+                              newModel.trim().replaceAll(RegExp(r'\s+'), ' ');
+                          final matched = AppData.instance
+                              .modelsForBrand(_selectedBrand)
+                              .firstWhere(
+                                (m) => m.toLowerCase() == clean.toLowerCase(),
+                                orElse: () => clean,
+                              );
+                          setState(() => _selectedModel = matched);
+                          return null;
                         },
                   validator: (val) => AppValidators.requiredSelection(
                     val,

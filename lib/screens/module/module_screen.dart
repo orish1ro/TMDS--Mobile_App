@@ -741,7 +741,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                 FilledButton(
                   onPressed: isSaving
                       ? null
-                      : () {
+                      : () async {
                           final valid =
                               AppFormHelpers.validateAndFocusFirstInvalid(
                                 formKey,
@@ -2386,7 +2386,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
               FilledButton(
                 onPressed: isSaving
                     ? null
-                    : () {
+                    : () async {
                         final valid =
                             AppFormHelpers.validateAndFocusFirstInvalid(
                               formKey,
@@ -2444,6 +2444,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                           return;
                         }
                         Navigator.pop(ctx);
+                        if (!mounted) return;
                         setState(() {});
                         AppSnackbar.showSuccess(
                           context,
@@ -2905,7 +2906,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                 ),
                 onPressed: isSaving
                     ? null
-                    : () {
+                    : () async {
                         final manualAmt =
                             double.tryParse(
                               amountGivenController.text
@@ -3004,6 +3005,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                   }
 
                   Navigator.pop(ctx);
+                  if (!mounted) return;
                   setState(() {});
                   AppSnackbar.showSuccess(
                     context,
@@ -3334,7 +3336,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                 ),
                 onPressed: isSaving
                     ? null
-                    : () {
+                    : () async {
                         final valid =
                             AppFormHelpers.validateAndFocusFirstInvalid(
                               formKey,
@@ -3392,6 +3394,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                     return;
                   }
                   Navigator.pop(ctx);
+                  if (!mounted) return;
                   setState(() {});
                   if (isPaid) {
                     AppSnackbar.showSuccess(

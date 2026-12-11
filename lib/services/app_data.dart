@@ -279,6 +279,25 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
         }
       }
 
+      // Load custom vehicle brands and models
+      try {
+        final voRes = await client.from('vehicle_options').select();
+        _customVehicleOptions.clear();
+        for (final map in voRes) {
+          final brand = _normalizeVehicleOption(
+            (map['brand'] ?? '').toString(),
+          );
+          final model = _normalizeVehicleOption(
+            (map['model'] ?? '').toString(),
+          );
+          if (brand.isNotEmpty) {
+            _customVehicleOptions.add((brand: brand, model: model));
+          }
+        }
+      } catch (_) {
+        // Keep built-in defaults if vehicle_options is unavailable.
+      }
+
       loadError = failedTables.isEmpty
           ? null
           : 'Could not load ${failedTables.join(', ')}. Check your connection and try again.';
@@ -340,6 +359,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
         'materials',
         'employee_payouts',
         'master_services',
+        'vehicle_options',
         'profiles',
         'module_permissions',
       ];
@@ -387,6 +407,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     payments.clear();
     employeePayouts.clear();
     employees.clear();
+    _customVehicleOptions.clear();
     currentProfile = null;
     lastPermissionError = null;
     notifyListeners();
@@ -412,6 +433,158 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
 
   // Master Services Catalog (Price snapshots are copied from here)
   final List<MasterService> masterServices = [];
+
+  // Vehicle brand & model options (built-in defaults merged with Supabase vehicle_options)
+  static const List<String> defaultVehicleBrands = [
+    'Toyota',
+    'Honda',
+    'Mitsubishi',
+    'Ford',
+    'Nissan',
+    'Hyundai',
+    'Kia',
+    'Mazda',
+    'Subaru',
+    'Suzuki',
+    'Other',
+    'Others',
+  ];
+
+  static const Map<String, List<String>> defaultVehicleModelsByBrand = {
+    'Toyota': [
+      'Fortuner',
+      'Vios',
+      'Innova',
+      'Hilux',
+      'Corolla Cross',
+      'Wigo',
+      'Avanza',
+      'Other',
+    ],
+    'Honda': ['Civic', 'CR-V', 'City', 'BR-V', 'HR-V', 'Brio', 'Other'],
+    'Mitsubishi': ['Mirage', 'Montero Sport', 'Xpander', 'Strada', 'Other'],
+    'Ford': ['Ranger', 'Everest', 'Territory', 'Explorer', 'Other'],
+    'Nissan': ['Navara', 'Terra', 'Almera', 'Livina', 'Other'],
+    'Hyundai': ['Tucson', 'Staria', 'Creta', 'Accent', 'Other'],
+    'Kia': ['Seltos', 'Carnival', 'Stonic', 'Sonet', 'Other'],
+  };
+
+  final List<({String brand, String model})> _customVehicleOptions = [];
+
+  static String _normalizeVehicleOption(String value) =>
+      value.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+  List<String> get vehicleBrands {
+    final result = <String>[];
+    final seen = <String>{};
+    for (final b in defaultVehicleBrands) {
+      if (b == 'Other' || b == 'Others') continue;
+      final key = _normalizeVehicleOption(b).toLowerCase();
+      if (seen.add(key)) result.add(b);
+    }
+    for (final opt in _customVehicleOptions) {
+      final clean = _normalizeVehicleOption(opt.brand);
+      if (clean.isEmpty) continue;
+      final key = clean.toLowerCase();
+      if (key == 'other' || key == 'others') continue;
+      if (seen.add(key)) result.add(clean);
+    }
+    result.addAll(['Other', 'Others']);
+    return result;
+  }
+
+  List<String> modelsForBrand(String? brand) {
+    final cleanBrand = _normalizeVehicleOption(brand ?? '');
+    if (cleanBrand.isEmpty) return const [];
+    final brandKey = cleanBrand.toLowerCase();
+    if (brandKey == 'other' || brandKey == 'others') {
+      return const ['Other'];
+    }
+
+    String? matchedDefaultBrand;
+    for (final entry in defaultVehicleModelsByBrand.keys) {
+      if (_normalizeVehicleOption(entry).toLowerCase() == brandKey) {
+        matchedDefaultBrand = entry;
+        break;
+      }
+    }
+
+    final baseModels =
+        defaultVehicleModelsByBrand[matchedDefaultBrand] ?? const ['Standard', 'Other'];
+    final result = <String>[];
+    final seen = <String>{};
+    for (final m in baseModels) {
+      if (m == 'Other') continue;
+      final key = _normalizeVehicleOption(m).toLowerCase();
+      if (seen.add(key)) result.add(m);
+    }
+    for (final opt in _customVehicleOptions) {
+      if (_normalizeVehicleOption(opt.brand).toLowerCase() != brandKey) continue;
+      final cleanModel = _normalizeVehicleOption(opt.model);
+      if (cleanModel.isEmpty) continue;
+      final key = cleanModel.toLowerCase();
+      if (key == 'other') continue;
+      if (seen.add(key)) result.add(cleanModel);
+    }
+    result.add('Other');
+    return result;
+  }
+
+  Future<String?> addVehicleBrand(String brand) async {
+    if (!_requireEdit(AppModuleKey.bookings, 'add vehicle brands')) {
+      return lastPermissionError;
+    }
+    final cleanBrand = _normalizeVehicleOption(brand);
+    if (cleanBrand.isEmpty) return 'Brand name cannot be empty.';
+    final existing = vehicleBrands.any(
+      (b) => _normalizeVehicleOption(b).toLowerCase() == cleanBrand.toLowerCase(),
+    );
+    if (existing) return null;
+
+    try {
+      final client = Supabase.instance.client;
+      await client.from('vehicle_options').insert({
+        'brand': cleanBrand,
+        'model': '',
+      });
+    } catch (e) {
+      debugPrint('Supabase insert vehicle_options brand error: $e');
+      final err = _supabaseErrorMessage(e);
+      if (err != null) return err;
+    }
+    _customVehicleOptions.add((brand: cleanBrand, model: ''));
+    notifyListeners();
+    return null;
+  }
+
+  Future<String?> addVehicleModel(String brand, String model) async {
+    if (!_requireEdit(AppModuleKey.bookings, 'add vehicle models')) {
+      return lastPermissionError;
+    }
+    final cleanBrand = _normalizeVehicleOption(brand);
+    final cleanModel = _normalizeVehicleOption(model);
+    if (cleanBrand.isEmpty) return 'Select a brand first.';
+    if (cleanModel.isEmpty) return 'Model name cannot be empty.';
+    final existing = modelsForBrand(cleanBrand).any(
+      (m) => _normalizeVehicleOption(m).toLowerCase() == cleanModel.toLowerCase(),
+    );
+    if (existing) return null;
+
+    try {
+      final client = Supabase.instance.client;
+      await client.from('vehicle_options').insert({
+        'brand': cleanBrand,
+        'model': cleanModel,
+      });
+    } catch (e) {
+      debugPrint('Supabase insert vehicle_options model error: $e');
+      final err = _supabaseErrorMessage(e);
+      if (err != null) return err;
+    }
+    _customVehicleOptions.add((brand: cleanBrand, model: cleanModel));
+    notifyListeners();
+    return null;
+  }
 
   void _initMasterServices() {
     masterServices.addAll([

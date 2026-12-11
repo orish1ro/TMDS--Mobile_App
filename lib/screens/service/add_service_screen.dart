@@ -472,7 +472,7 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
                 FilledButton(
                   onPressed: isSaving
                       ? null
-                      : () {
+                      : () async {
                           try {
                             final valid =
                                 AppFormHelpers.validateAndFocusFirstInvalid(
