@@ -282,7 +282,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       // Load custom vehicle brands and models
       try {
         final voRes = await client.from('vehicle_options').select();
-        _customVehicleOptions.clear();
+        _safeVehicleOptions.clear();
         for (final map in voRes) {
           final brand = _normalizeVehicleOption(
             (map['brand'] ?? '').toString(),
@@ -291,7 +291,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
             (map['model'] ?? '').toString(),
           );
           if (brand.isNotEmpty) {
-            _customVehicleOptions.add((brand: brand, model: model));
+            _safeVehicleOptions.add((brand: brand, model: model));
           }
         }
       } catch (_) {
@@ -407,7 +407,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     payments.clear();
     employeePayouts.clear();
     employees.clear();
-    _customVehicleOptions.clear();
+    _safeVehicleOptions.clear();
     currentProfile = null;
     lastPermissionError = null;
     notifyListeners();
@@ -469,7 +469,9 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     'Kia': ['Seltos', 'Carnival', 'Stonic', 'Sonet', 'Other'],
   };
 
-  final List<({String brand, String model})> _customVehicleOptions = [];
+  List<({String brand, String model})>? _customVehicleOptions;
+  List<({String brand, String model})> get _safeVehicleOptions =>
+      _customVehicleOptions ??= [];
 
   static String _normalizeVehicleOption(String value) =>
       value.trim().replaceAll(RegExp(r'\s+'), ' ');
@@ -482,7 +484,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       final key = _normalizeVehicleOption(b).toLowerCase();
       if (seen.add(key)) result.add(b);
     }
-    for (final opt in _customVehicleOptions) {
+    for (final opt in _safeVehicleOptions) {
       final clean = _normalizeVehicleOption(opt.brand);
       if (clean.isEmpty) continue;
       final key = clean.toLowerCase();
@@ -518,7 +520,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       final key = _normalizeVehicleOption(m).toLowerCase();
       if (seen.add(key)) result.add(m);
     }
-    for (final opt in _customVehicleOptions) {
+    for (final opt in _safeVehicleOptions) {
       if (_normalizeVehicleOption(opt.brand).toLowerCase() != brandKey) continue;
       final cleanModel = _normalizeVehicleOption(opt.model);
       if (cleanModel.isEmpty) continue;
@@ -552,7 +554,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       final err = _supabaseErrorMessage(e);
       if (err != null) return err;
     }
-    _customVehicleOptions.add((brand: cleanBrand, model: ''));
+    _safeVehicleOptions.add((brand: cleanBrand, model: ''));
     notifyListeners();
     return null;
   }
@@ -581,7 +583,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       final err = _supabaseErrorMessage(e);
       if (err != null) return err;
     }
-    _customVehicleOptions.add((brand: cleanBrand, model: cleanModel));
+    _safeVehicleOptions.add((brand: cleanBrand, model: cleanModel));
     notifyListeners();
     return null;
   }

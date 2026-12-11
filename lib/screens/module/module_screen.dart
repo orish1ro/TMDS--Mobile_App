@@ -1178,221 +1178,211 @@ class _ModuleScreenState extends State<ModuleScreen> {
                       const SizedBox(height: AppSpacing.md),
                   itemBuilder: (context, index) {
                     final booking = items[index];
-                    return AppCard(
+                    final isDark = AppColors.isDark(context);
+                    final ratio = booking.totalAmount > 0
+                        ? (booking.actualAmountPaid / booking.totalAmount)
+                              .clamp(0.0, 1.0)
+                        : 0.0;
+                    final paidPct = (ratio * 100).round();
+                    final canEditBookings = data.canEdit(
+                      AppModuleKey.bookings,
+                    );
+                    final showComplete =
+                        canEditBookings && booking.serviceStatus == 'Working';
+                    final showArchive =
+                        canEditBookings &&
+                        booking.serviceStatus == 'Completed' &&
+                        booking.paymentStatus == 'Paid';
+
+                    return _buildUnifiedCardShell(
+                      context,
+                      accentColor: _statusAccentColor(
+                        context,
+                        booking.serviceStatus,
+                      ),
                       onTap: () => _openServiceDetails(booking),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  booking.customerName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.titleMedium,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              StatusBadge(booking.serviceStatus),
-                            ],
+                          _buildCardTopRow(
+                            context,
+                            customerName: booking.customerName,
+                            vehicleDisplay: booking.vehicleDisplay,
+                            status: booking.serviceStatus,
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 10),
                           Row(
                             children: [
-                              const Icon(
-                                Icons.directions_car_outlined,
-                                size: 15,
-                                color: AppColors.mutedWarm,
+                              Icon(
+                                Icons.calendar_today_outlined,
+                                size: 14,
+                                color: AppColors.ofMuted(context),
                               ),
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
-                                  booking.vehicleDisplay,
+                                  _formatDate(booking.createdAt),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: AppColors.ofMuted(context),
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _formatDate(booking.createdAt),
-                            style: theme.textTheme.bodySmall,
-                          ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 8),
                           Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               Expanded(
                                 child: Wrap(
                                   spacing: 6,
                                   runSpacing: 4,
-                                  children: booking.services
-                                      .map(
-                                        (service) => Chip(
-                                          label: Text(
-                                            '${service.name} (${service.assignedEmployee.isNotEmpty ? service.assignedEmployee : "Unassigned"})',
-                                            style: theme.textTheme.labelSmall,
-                                          ),
-                                          padding: EdgeInsets.zero,
-                                          visualDensity: VisualDensity.compact,
-                                          backgroundColor: AppColors.background,
-                                          side: const BorderSide(
-                                            color: AppColors.border,
-                                          ),
+                                  children: booking.services.map((service) {
+                                    final worker =
+                                        service.assignedEmployee.isNotEmpty
+                                        ? service.assignedEmployee
+                                        : 'Unassigned';
+                                    return Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.ofBackground(context),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: AppColors.ofBorder(context),
                                         ),
-                                      )
-                                      .toList(),
+                                      ),
+                                      child: Text(
+                                        '${service.name} ($worker)',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color: AppColors.ofInk(context),
+                                            ),
+                                      ),
+                                    );
+                                  }).toList(),
                                 ),
                               ),
                               const SizedBox(width: 12),
                               MoneyText(
                                 booking.totalAmount,
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  color: AppColors.burgundy,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.ofMaroonAccent(context),
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: AppSpacing.sm),
+                          const SizedBox(height: 10),
                           ProgressBarPaid(
-                            value: booking.totalAmount > 0
-                                ? booking.actualAmountPaid / booking.totalAmount
-                                : 0,
+                            value: ratio,
+                            height: 5,
+                            fillColor: booking.balance <= 0
+                                ? (isDark
+                                      ? AppColors.darkSuccessText
+                                      : AppColors.successText)
+                                : AppColors.ofMaroonAccent(context),
                           ),
-                          const SizedBox(height: AppSpacing.sm),
+                          const SizedBox(height: 6),
                           Row(
                             children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Paid', style: theme.textTheme.labelSmall),
-                                    MoneyText(
-                                      booking.actualAmountPaid,
-                                      style: theme.textTheme.titleSmall,
-                                    ),
-                                  ],
+                              Text(
+                                '$paidPct% paid',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: AppColors.ofMuted(context),
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Balance', style: theme.textTheme.labelSmall),
-                                    MoneyText(
-                                      booking.balance,
-                                      style: theme.textTheme.titleSmall?.copyWith(
-                                        color: booking.balance <= 0
-                                            ? AppColors.successText
-                                            : AppColors.burgundy,
-                                      ),
-                                    ),
-                                  ],
+                              const Spacer(),
+                              Text(
+                                'Paid ',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: AppColors.ofMuted(context),
+                                ),
+                              ),
+                              MoneyText(
+                                booking.actualAmountPaid,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.ofInk(context),
+                                ),
+                              ),
+                              Text(
+                                '  •  Bal ',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: AppColors.ofMuted(context),
+                                ),
+                              ),
+                              MoneyText(
+                                booking.balance,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: booking.balance <= 0
+                                      ? (isDark
+                                            ? AppColors.darkSuccessText
+                                            : AppColors.successText)
+                                      : AppColors.ofMaroonAccent(context),
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: AppSpacing.md),
-                          Builder(
-                            builder: (context) {
-                              final canEditBookings = data.canEdit(
-                                AppModuleKey.bookings,
-                              );
-                              final showComplete =
-                                  canEditBookings &&
-                                  booking.serviceStatus == 'Working';
-                              final showArchive =
-                                  canEditBookings &&
-                                  booking.serviceStatus == 'Completed' &&
-                                  booking.paymentStatus == 'Paid';
-                              return Row(
-                                children: [
-                                  Expanded(
-                                    child: FilledButton.tonalIcon(
-                                      onPressed: showComplete
-                                          ? () => _changeCustomerServiceStatus(
+                          const SizedBox(height: 12),
+                          _buildCardActionRow(
+                            context,
+                            mainLabel: showComplete
+                                ? 'Complete'
+                                : (showArchive ? 'Archive' : 'View details'),
+                            mainIcon: showComplete
+                                ? Icons.check_circle_outline
+                                : (showArchive
+                                      ? Icons.archive_outlined
+                                      : Icons.visibility_outlined),
+                            onMainPressed: showComplete
+                                ? () => _changeCustomerServiceStatus(
+                                    booking,
+                                    'Completed',
+                                  )
+                                : (showArchive
+                                      ? () => _archiveCustomerBooking(booking)
+                                      : () => _openServiceDetails(booking)),
+                            onMorePressed: canEditBookings
+                                ? () => _showCardActionsSheet(
+                                    title: booking.customerName,
+                                    subtitle: booking.vehicleDisplay,
+                                    actions: [
+                                      if (showComplete || showArchive)
+                                        (
+                                          icon: Icons.visibility_outlined,
+                                          label: 'View details',
+                                          isDanger: false,
+                                          onTap: () =>
+                                              _openServiceDetails(booking),
+                                        ),
+                                      (
+                                        icon: Icons.edit_outlined,
+                                        label: 'Edit booking',
+                                        isDanger: false,
+                                        onTap: () =>
+                                            _editCustomerBooking(booking),
+                                      ),
+                                      (
+                                        icon: Icons.delete_outline,
+                                        label: 'Delete booking',
+                                        isDanger: true,
+                                        onTap: () =>
+                                            _confirmDeleteCustomerBooking(
                                               booking,
-                                              'Completed',
-                                            )
-                                          : (showArchive
-                                                ? () => _archiveCustomerBooking(
-                                                    booking,
-                                                  )
-                                                : () => _openServiceDetails(
-                                                    booking,
-                                                  )),
-                                      icon: Icon(
-                                        showComplete
-                                            ? Icons.check_circle_outline
-                                            : (showArchive
-                                                  ? Icons.archive_outlined
-                                                  : Icons.visibility_outlined),
-                                        size: 18,
-                                      ),
-                                      label: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          showComplete
-                                              ? 'Complete'
-                                              : (showArchive
-                                                    ? 'Archive'
-                                                    : 'View details'),
-                                          maxLines: 1,
-                                        ),
-                                      ),
-                                      style: FilledButton.styleFrom(
-                                        minimumSize: const Size(0, 56),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: AppSpacing.md,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  if (canEditBookings) ...[
-                                    const SizedBox(width: AppSpacing.sm),
-                                    Expanded(
-                                      child: _moreCardButton(
-                                        () => _showCardActionsSheet(
-                                          title: booking.customerName,
-                                          subtitle: booking.vehicleDisplay,
-                                          actions: [
-                                            if (showComplete || showArchive)
-                                              (
-                                                icon: Icons.visibility_outlined,
-                                                label: 'View details',
-                                                isDanger: false,
-                                                onTap: () =>
-                                                    _openServiceDetails(
-                                                      booking,
-                                                    ),
-                                              ),
-                                            (
-                                              icon: Icons.edit_outlined,
-                                              label: 'Edit booking',
-                                              isDanger: false,
-                                              onTap: () =>
-                                                  _editCustomerBooking(booking),
                                             ),
-                                            (
-                                              icon: Icons.delete_outline,
-                                              label: 'Delete booking',
-                                              isDanger: true,
-                                              onTap: () =>
-                                                  _confirmDeleteCustomerBooking(
-                                                    booking,
-                                                  ),
-                                            ),
-                                          ],
-                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ],
-                              );
-                            },
+                                    ],
+                                  )
+                                : null,
                           ),
                         ],
                       ),
@@ -1551,196 +1541,156 @@ class _ModuleScreenState extends State<ModuleScreen> {
                     final isPaid = booking.paymentStatus == 'Paid' ||
                         booking.balance <= 0;
                     final isDark = AppColors.isDark(context);
-                    return AppCard(
-                      color: isPaid
-                          ? (isDark ? AppColors.darkSuccessBg : AppColors.successBg)
+                    final ratio = booking.totalAmount > 0
+                        ? (booking.actualAmountPaid / booking.totalAmount)
+                              .clamp(0.0, 1.0)
+                        : 0.0;
+                    final paidPct = (ratio * 100).round();
+                    final canEditPayments = data.canEdit(
+                      AppModuleKey.payments,
+                    );
+                    final showRecordPay =
+                        canEditPayments && booking.balance > 0;
+
+                    return _buildUnifiedCardShell(
+                      context,
+                      accentColor: _statusAccentColor(
+                        context,
+                        booking.paymentStatus,
+                      ),
+                      backgroundColor: isPaid
+                          ? (isDark
+                                ? AppColors.darkSuccessBg
+                                : AppColors.successBg)
                           : AppColors.ofCard(context),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              if (isPaid) ...[
-                                Icon(
-                                  Icons.check_circle_rounded,
-                                  color: isDark
-                                      ? AppColors.darkSuccessText
-                                      : AppColors.successText,
-                                  size: 20,
+                          _buildCardTopRow(
+                            context,
+                            customerName: booking.customerName,
+                            vehicleDisplay: booking.vehicleDisplay,
+                            status: booking.paymentStatus,
+                          ),
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isPaid
+                                  ? AppColors.ofCard(
+                                      context,
+                                    ).withValues(alpha: isDark ? 0.55 : 0.72)
+                                  : AppColors.ofBackground(context),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.r12,
+                              ),
+                              border: Border.all(
+                                color: AppColors.ofBorder(
+                                  context,
+                                ).withValues(alpha: 0.6),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: _buildPaymentStatCol(
+                                    context,
+                                    label: 'Paid',
+                                    amount: booking.actualAmountPaid,
+                                    valueColor: AppColors.ofInk(context),
+                                  ),
                                 ),
-                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _buildPaymentStatCol(
+                                    context,
+                                    label: 'Total',
+                                    amount: booking.totalAmount,
+                                    valueColor: AppColors.ofInk(context),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: _buildPaymentStatCol(
+                                    context,
+                                    label: 'Balance',
+                                    amount: booking.balance,
+                                    valueColor: isPaid
+                                        ? (isDark
+                                              ? AppColors.darkSuccessText
+                                              : AppColors.successText)
+                                        : AppColors.ofMaroonAccent(context),
+                                  ),
+                                ),
                               ],
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      booking.customerName,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.titleMedium,
-                                    ),
-                                    Text(
-                                      booking.vehicleDisplay,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.bodySmall,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              StatusBadge(booking.paymentStatus),
-                            ],
+                            ),
                           ),
-                          const SizedBox(height: AppSpacing.sm),
+                          const SizedBox(height: 10),
                           ProgressBarPaid(
-                            value: booking.totalAmount > 0
-                                ? booking.actualAmountPaid / booking.totalAmount
-                                : 0,
+                            value: ratio,
+                            height: 5,
                             fillColor: isPaid
-                                ? AppColors.successText
-                                : AppColors.burgundy,
+                                ? (isDark
+                                      ? AppColors.darkSuccessText
+                                      : AppColors.successText)
+                                : AppColors.ofMaroonAccent(context),
                           ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Paid', style: theme.textTheme.labelSmall),
-                                    MoneyText(
-                                      booking.actualAmountPaid,
-                                      style: theme.textTheme.titleSmall,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Total', style: theme.textTheme.labelSmall),
-                                    MoneyText(
-                                      booking.totalAmount,
-                                      style: theme.textTheme.titleSmall,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Balance', style: theme.textTheme.labelSmall),
-                                    MoneyText(
-                                      booking.balance,
-                                      style: theme.textTheme.titleSmall?.copyWith(
-                                        color: isPaid
-                                            ? AppColors.successText
-                                            : AppColors.burgundy,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
+                          const SizedBox(height: 4),
+                          Text(
+                            '$paidPct% paid',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: AppColors.ofMuted(context),
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                          const SizedBox(height: 14),
-                          Builder(
-                            builder: (context) {
-                              final canEditPayments = data.canEdit(
-                                AppModuleKey.payments,
-                              );
-                              final showRecordPay =
-                                  canEditPayments && booking.balance > 0;
-                              return Row(
-                                children: [
-                                  Expanded(
-                                    child: showRecordPay
-                                        ? FilledButton(
-                                            onPressed: () =>
-                                                _openRecordPaymentDialog(
-                                                  booking,
-                                                ),
-                                            style: FilledButton.styleFrom(
-                                              minimumSize: const Size(0, 56),
-                                            ),
-                                            child: const FittedBox(
-                                              fit: BoxFit.scaleDown,
-                                              child: Text(
-                                                'Record payment',
-                                                maxLines: 1,
-                                              ),
-                                            ),
-                                          )
-                                        : FilledButton.tonal(
-                                            onPressed: () => Navigator.push(
-                                              context,
-                                              MaterialPageRoute(
-                                                builder: (_) => ReceiptScreen(
-                                                  booking: booking,
-                                                ),
-                                              ),
-                                            ),
-                                            style: FilledButton.styleFrom(
-                                              backgroundColor:
-                                                  AppColors.softBurgundy,
-                                              foregroundColor:
-                                                  AppColors.burgundy,
-                                              minimumSize: const Size(0, 56),
-                                            ),
-                                            child: const FittedBox(
-                                              fit: BoxFit.scaleDown,
-                                              child: Text(
-                                                'Receipt',
-                                                maxLines: 1,
+                          const SizedBox(height: 12),
+                          _buildCardActionRow(
+                            context,
+                            mainLabel: showRecordPay
+                                ? 'Record payment'
+                                : 'Receipt',
+                            mainIcon: showRecordPay
+                                ? Icons.payments_outlined
+                                : Icons.receipt_long_outlined,
+                            onMainPressed: showRecordPay
+                                ? () => _openRecordPaymentDialog(booking)
+                                : () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          ReceiptScreen(booking: booking),
+                                    ),
+                                  ),
+                            onMorePressed: canEditPayments
+                                ? () => _showCardActionsSheet(
+                                    title: booking.customerName,
+                                    subtitle: booking.vehicleDisplay,
+                                    actions: [
+                                      if (showRecordPay)
+                                        (
+                                          icon: Icons.receipt_long_outlined,
+                                          label: 'View receipt',
+                                          isDanger: false,
+                                          onTap: () => Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) => ReceiptScreen(
+                                                booking: booking,
                                               ),
                                             ),
                                           ),
-                                  ),
-                                  if (canEditPayments) ...[
-                                    const SizedBox(width: AppSpacing.sm),
-                                    Expanded(
-                                      child: _moreCardButton(
-                                        () => _showCardActionsSheet(
-                                          title: booking.customerName,
-                                          subtitle: booking.vehicleDisplay,
-                                          actions: [
-                                            if (showRecordPay)
-                                              (
-                                                icon:
-                                                    Icons.receipt_long_outlined,
-                                                label: 'View receipt',
-                                                isDanger: false,
-                                                onTap: () => Navigator.push(
-                                                  context,
-                                                  MaterialPageRoute(
-                                                    builder: (_) =>
-                                                        ReceiptScreen(
-                                                          booking: booking,
-                                                        ),
-                                                  ),
-                                                ),
-                                              ),
-                                            (
-                                              icon: Icons.archive_outlined,
-                                              label: 'Archive booking',
-                                              isDanger: false,
-                                              onTap: () =>
-                                                  _confirmArchiveFromPayment(
-                                                    booking,
-                                                  ),
-                                            ),
-                                          ],
                                         ),
+                                      (
+                                        icon: Icons.archive_outlined,
+                                        label: 'Archive booking',
+                                        isDanger: false,
+                                        onTap: () =>
+                                            _confirmArchiveFromPayment(booking),
                                       ),
-                                    ),
-                                  ],
-                                ],
-                              );
-                            },
+                                    ],
+                                  )
+                                : null,
                           ),
                         ],
                       ),
@@ -1748,6 +1698,217 @@ class _ModuleScreenState extends State<ModuleScreen> {
                   },
                 ),
         ),
+      ],
+    );
+  }
+
+  Color _statusAccentColor(BuildContext context, String status) {
+    final isDark = AppColors.isDark(context);
+    switch (status.trim().toLowerCase()) {
+      case 'pending':
+        return isDark ? AppColors.darkInfoText : AppColors.info;
+      case 'working':
+      case 'in progress':
+      case 'in-progress':
+      case 'inprogress':
+      case 'partial':
+      case 'partially paid':
+      case 'down payment paid':
+      case 'balance due':
+        return isDark ? AppColors.darkWarningText : AppColors.warning;
+      case 'completed':
+      case 'complete':
+      case 'released':
+      case 'paid':
+      case 'fully paid':
+        return isDark ? AppColors.darkSuccessText : AppColors.success;
+      case 'unpaid':
+        return AppColors.danger;
+      default:
+        return AppColors.ofBorder(context);
+    }
+  }
+
+  Widget _buildUnifiedCardShell(
+    BuildContext context, {
+    required Color accentColor,
+    required Widget child,
+    Color? backgroundColor,
+    VoidCallback? onTap,
+  }) {
+    final body = IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(width: 4, color: accentColor),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: child,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: backgroundColor ?? AppColors.ofCard(context),
+        borderRadius: BorderRadius.circular(AppRadius.r16),
+        border: Border.all(color: AppColors.ofBorder(context), width: 1),
+        boxShadow: AppShadows.softCard,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: onTap != null
+          ? Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(AppRadius.r16),
+                child: body,
+              ),
+            )
+          : body,
+    );
+  }
+
+  Widget _buildCardTopRow(
+    BuildContext context, {
+    required String customerName,
+    required String vehicleDisplay,
+    required String status,
+  }) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: AppColors.ofSoftBurgundy(context),
+            borderRadius: BorderRadius.circular(AppRadius.r12),
+          ),
+          child: Icon(
+            Icons.directions_car_outlined,
+            size: 22,
+            color: AppColors.ofMaroonAccent(context),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                customerName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ofInk(context),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                vehicleDisplay,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.ofMuted(context),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        StatusBadge(status),
+      ],
+    );
+  }
+
+  Widget _buildPaymentStatCol(
+    BuildContext context, {
+    required String label,
+    required double amount,
+    required Color valueColor,
+  }) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: AppColors.ofMuted(context),
+          ),
+        ),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: MoneyText(
+            amount,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: valueColor,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCardActionRow(
+    BuildContext context, {
+    required String mainLabel,
+    required IconData mainIcon,
+    required VoidCallback onMainPressed,
+    VoidCallback? onMorePressed,
+  }) {
+    return Row(
+      children: [
+        Expanded(
+          child: FilledButton.icon(
+            onPressed: onMainPressed,
+            icon: Icon(mainIcon, size: 18),
+            label: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(mainLabel, maxLines: 1),
+            ),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.burgundy,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.r12),
+              ),
+            ),
+          ),
+        ),
+        if (onMorePressed != null) ...[
+          const SizedBox(width: AppSpacing.sm),
+          Tooltip(
+            message: 'More actions',
+            child: OutlinedButton(
+              onPressed: onMorePressed,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(44, 44),
+                maximumSize: const Size(44, 44),
+                padding: EdgeInsets.zero,
+                foregroundColor: AppColors.ofInk(context),
+                side: BorderSide(color: AppColors.ofBorder(context)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.r12),
+                ),
+              ),
+              child: const Icon(Icons.more_horiz_rounded, size: 20),
+            ),
+          ),
+        ],
       ],
     );
   }
