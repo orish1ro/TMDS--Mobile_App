@@ -38,10 +38,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (!confirmed) return;
 
-    AppData.instance.deleteAllArchives();
-    if (mounted) {
-      AppSnackbar.showError(context, 'All archived records deleted.');
+    final err = await AppData.instance.deleteAllArchives();
+    if (!mounted) return;
+    if (err != null) {
+      AppSnackbar.showError(context, err);
+      return;
     }
+    AppSnackbar.showError(context, 'All archived records deleted.');
   }
 
   // ── Logout ──────────────────────────────────────────────

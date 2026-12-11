@@ -162,7 +162,20 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
 
                       // Service List
                       Expanded(
-                        child: filteredServices.isEmpty
+                        child: AppData.instance.loadError != null &&
+                                allServices.isEmpty
+                            ? EmptyState(
+                                icon: Icons.cloud_off_outlined,
+                                title: 'Could not load services',
+                                hint: AppData.instance.loadError!,
+                                action: FilledButton.icon(
+                                  onPressed: () => AppData.instance
+                                      .initializeFromSupabase(),
+                                  icon: const Icon(Icons.refresh, size: 18),
+                                  label: const Text('Retry'),
+                                ),
+                              )
+                            : filteredServices.isEmpty
                             ? EmptyState(
                                 icon: Icons.miscellaneous_services_outlined,
                                 title: query.isEmpty
@@ -541,10 +554,19 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
                               description: descController.text.trim(),
                             );
 
-                            if (isEditing) {
-                              AppData.instance.updateMasterService(newService);
-                            } else {
-                              AppData.instance.addMasterService(newService);
+                            final err = isEditing
+                                ? await AppData.instance.updateMasterService(
+                                    newService,
+                                  )
+                                : await AppData.instance.addMasterService(
+                                    newService,
+                                  );
+
+                            if (!ctx.mounted) return;
+                            if (err != null) {
+                              setDialogState(() => isSaving = false);
+                              AppSnackbar.showError(ctx, err);
+                              return;
                             }
 
                             AppSnackbar.showSuccess(
@@ -587,7 +609,12 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
     if (!confirmed || !context.mounted) return;
 
     try {
-      AppData.instance.removeMasterService(service);
+      final err = await AppData.instance.removeMasterService(service);
+      if (!context.mounted) return;
+      if (err != null) {
+        AppSnackbar.showError(context, err);
+        return;
+      }
       AppSnackbar.showError(context, '${service.name} deleted.');
     } catch (e) {
       AppSnackbar.showError(

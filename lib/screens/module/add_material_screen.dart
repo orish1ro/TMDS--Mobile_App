@@ -94,7 +94,7 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
     }
   }
 
-  void _save() {
+  Future<void> _save() async {
     if (_isSaving) return;
     final formValid = AppFormHelpers.validateAndFocusFirstInvalid(
       _formKey,
@@ -153,8 +153,9 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
     }
     int totalQty = _products.fold(0, (sum, item) => sum + item.quantity);
 
+    String? err;
     if (widget.material == null) {
-      data.addMaterial(
+      err = await data.addMaterial(
         MaterialItem(
           name: cleanName,
           supplier: cleanSupplier,
@@ -167,13 +168,35 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
       );
     } else {
       final material = widget.material!;
+      final prevName = material.name;
+      final prevSupplier = material.supplier;
+      final prevSpend = material.totalSpend;
+      final prevQty = material.quantity;
+      final prevReceipt = material.receiptPath;
+      final prevItems = List<MaterialProduct>.from(material.items);
+
       material.name = cleanName;
       material.supplier = cleanSupplier;
       material.totalSpend = overallPrice;
       material.quantity = totalQty;
       material.receiptPath = receiptPath;
       material.items = _products;
-      data.updateMaterial(material);
+      err = await data.updateMaterial(material);
+      if (err != null) {
+        material.name = prevName;
+        material.supplier = prevSupplier;
+        material.totalSpend = prevSpend;
+        material.quantity = prevQty;
+        material.receiptPath = prevReceipt;
+        material.items = prevItems;
+      }
+    }
+
+    if (!mounted) return;
+    if (err != null) {
+      setState(() => _isSaving = false);
+      AppSnackbar.showError(context, err);
+      return;
     }
 
     AppSnackbar.showSuccess(context, '$cleanName saved.');

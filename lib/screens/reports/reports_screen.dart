@@ -104,6 +104,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   );
                 }
 
+                if (data.loadError != null && data.bookings.isEmpty) {
+                  return EmptyState(
+                    icon: Icons.cloud_off_outlined,
+                    title: 'Could not load reports',
+                    hint: data.loadError!,
+                    action: FilledButton.icon(
+                      onPressed: () => AppData.instance.initializeFromSupabase(),
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: const Text('Retry'),
+                    ),
+                  );
+                }
+
           // Filter bookings based on selected date range
           final filteredBookings = selectedDateRange == null
               ? data.bookings

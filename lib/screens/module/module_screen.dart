@@ -149,23 +149,20 @@ class _ModuleScreenState extends State<ModuleScreen> {
 
 
 
-    final error = AppData.instance.updateBookingServiceStatus(
+    final error = await AppData.instance.updateBookingServiceStatusAsync(
       booking.id,
       newStatus,
     );
+    if (!mounted) return;
     if (error != null) {
-      if (mounted) {
-        AppSnackbar.showError(context, error);
-      }
+      AppSnackbar.showError(context, error);
       return;
     }
-    if (mounted) {
-      setState(() {});
-      AppSnackbar.showSuccess(
-        context,
-        'Status updated to $newStatus for ${booking.customerName}.',
-      );
-    }
+    setState(() {});
+    AppSnackbar.showSuccess(
+      context,
+      'Status updated to $newStatus for ${booking.customerName}.',
+    );
   }
 
   Future<void> _archiveCustomerBooking(CustomerBooking booking) async {
@@ -195,14 +192,17 @@ class _ModuleScreenState extends State<ModuleScreen> {
     );
 
     if (confirmed == true) {
-      final success = AppData.instance.archiveBooking(booking.id);
-      if (success && mounted) {
-        setState(() {});
-        AppSnackbar.showInfo(
-          context,
-          '${booking.customerName} moved to Archives.',
-        );
+      final err = await AppData.instance.archiveBookingAsync(booking.id);
+      if (!mounted) return;
+      if (err != null) {
+        AppSnackbar.showError(context, err);
+        return;
       }
+      setState(() {});
+      AppSnackbar.showInfo(
+        context,
+        '${booking.customerName} moved to Archives.',
+      );
     }
   }
 
@@ -228,14 +228,17 @@ class _ModuleScreenState extends State<ModuleScreen> {
     );
     if (!confirmed) return;
 
-    AppData.instance.removeBooking(booking.id);
-    if (mounted) {
-      setState(() {});
-      AppSnackbar.showError(
-        context,
-        'Booking for ${booking.customerName} deleted.',
-      );
+    final err = await AppData.instance.removeBooking(booking.id);
+    if (!mounted) return;
+    if (err != null) {
+      AppSnackbar.showError(context, err);
+      return;
     }
+    setState(() {});
+    AppSnackbar.showError(
+      context,
+      'Booking for ${booking.customerName} deleted.',
+    );
   }
 
   Future<void> _confirmArchiveFromPayment(CustomerBooking booking) async {
@@ -257,16 +260,23 @@ class _ModuleScreenState extends State<ModuleScreen> {
     );
 
     if (confirmed == true) {
+      final prevStatus = booking.serviceStatus;
+      final prevArchived = booking.isArchived;
       booking.serviceStatus = 'Released';
       booking.isArchived = true;
-      AppData.instance.updateBooking(booking);
-      if (mounted) {
-        setState(() {});
-        AppSnackbar.showInfo(
-          context,
-          '${booking.customerName} moved to Archives.',
-        );
+      final err = await AppData.instance.updateBooking(booking);
+      if (!mounted) return;
+      if (err != null) {
+        booking.serviceStatus = prevStatus;
+        booking.isArchived = prevArchived;
+        AppSnackbar.showError(context, err);
+        return;
       }
+      setState(() {});
+      AppSnackbar.showInfo(
+        context,
+        '${booking.customerName} moved to Archives.',
+      );
     }
   }
 
@@ -281,14 +291,17 @@ class _ModuleScreenState extends State<ModuleScreen> {
     );
 
     if (confirmed == true) {
-      AppData.instance.unarchiveBooking(booking.id);
-      if (mounted) {
-        setState(() {});
-        AppSnackbar.showSuccess(
-          context,
-          '${booking.customerName} restored to active list.',
-        );
+      final err = await AppData.instance.unarchiveBooking(booking.id);
+      if (!mounted) return;
+      if (err != null) {
+        AppSnackbar.showError(context, err);
+        return;
       }
+      setState(() {});
+      AppSnackbar.showSuccess(
+        context,
+        '${booking.customerName} restored to active list.',
+      );
     }
   }
 
@@ -482,11 +495,14 @@ class _ModuleScreenState extends State<ModuleScreen> {
     );
     if (!confirmed) return;
 
-    data.removeMaterial(mat);
-    if (mounted) {
-      setState(() {});
-      AppSnackbar.showError(context, '"${mat.name}" deleted.');
+    final err = await data.removeMaterial(mat);
+    if (!mounted) return;
+    if (err != null) {
+      AppSnackbar.showError(context, err);
+      return;
     }
+    setState(() {});
+    AppSnackbar.showError(context, '"${mat.name}" deleted.');
   }
 
   void _openAddGenericRecord() async {
@@ -762,12 +778,19 @@ class _ModuleScreenState extends State<ModuleScreen> {
                               ) ??
                               0.0;
                           if (pay > 0) {
-                            AppData.instance.recordAdditionalPayment(
+                            final err = await AppData.instance
+                                .recordAdditionalPaymentAsync(
                               bookingId: booking.id,
                               paymentAmount: pay,
                               method: method,
                               note: noteController.text.trim(),
                             );
+                            if (!ctx.mounted) return;
+                            if (err != null) {
+                              setModalState(() => isSaving = false);
+                              AppSnackbar.showError(ctx, err);
+                              return;
+                            }
                             Navigator.pop(ctx);
                             setState(() {});
                             AppSnackbar.showSuccess(
@@ -938,6 +961,30 @@ class _ModuleScreenState extends State<ModuleScreen> {
               SizedBox(height: AppSpacing.sm),
               SkeletonCard(height: 140, lines: 3),
             ],
+          );
+        }
+        if (data.loadError != null &&
+            ((widget.module == AppModule.customers && data.bookings.isEmpty) ||
+                (widget.module == AppModule.services &&
+                    data.bookings.isEmpty) ||
+                (widget.module == AppModule.payments &&
+                    data.bookings.isEmpty) ||
+                (widget.module == AppModule.archives &&
+                    data.archivedBookings.isEmpty &&
+                    data.employeePayouts.isEmpty) ||
+                (widget.module == AppModule.employees &&
+                    data.employees.isEmpty) ||
+                (widget.module == AppModule.materials &&
+                    data.materials.isEmpty))) {
+          return EmptyState(
+            icon: Icons.cloud_off_outlined,
+            title: 'Could not load data',
+            hint: data.loadError!,
+            action: FilledButton.icon(
+              onPressed: () => AppData.instance.initializeFromSupabase(),
+              icon: const Icon(Icons.refresh, size: 18),
+              label: const Text('Retry'),
+            ),
           );
         }
         final Widget content;
@@ -2380,7 +2427,8 @@ class _ModuleScreenState extends State<ModuleScreen> {
                               amtController.text.trim().replaceAll(',', ''),
                             ) ??
                             0.0;
-                        AppData.instance.addEmployeeCashAdvance(
+                        final err = await AppData.instance
+                            .addEmployeeCashAdvance(
                           emp.name,
                           amt,
                           date: advanceDate,
@@ -2389,6 +2437,12 @@ class _ModuleScreenState extends State<ModuleScreen> {
                           notes: noteController.text.trim(),
                           relatedJobName: selectedJob,
                         );
+                        if (!ctx.mounted) return;
+                        if (err != null) {
+                          setModalState(() => isSaving = false);
+                          AppSnackbar.showError(ctx, err);
+                          return;
+                        }
                         Navigator.pop(ctx);
                         setState(() {});
                         AppSnackbar.showSuccess(
@@ -2928,7 +2982,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                       )
                       .toList();
 
-                  AppData.instance.recordEmployeePayout(
+                  final err = await AppData.instance.recordEmployeePayout(
                     employeeName: emp.name,
                     amount: manualAmt,
                     date: paymentDate,
@@ -2942,6 +2996,12 @@ class _ModuleScreenState extends State<ModuleScreen> {
                               : 'Direct payment to employee'),
                     paidItems: items,
                   );
+                  if (!ctx.mounted) return;
+                  if (err != null) {
+                    setModalState(() => isSaving = false);
+                    AppSnackbar.showError(ctx, err);
+                    return;
+                  }
 
                   Navigator.pop(ctx);
                   setState(() {});
@@ -3300,8 +3360,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
                           shareController.text.trim().replaceAll(',', ''),
                         );
 
+                  String? err;
                   if (!wasPaid && isPaid) {
-                    AppData.instance.recordEmployeePayout(
+                    err = await AppData.instance.recordEmployeePayout(
                       employeeName: service.assignedEmployee,
                       amount: newShare,
                       paymentMethod: 'Cash',
@@ -3314,15 +3375,21 @@ class _ModuleScreenState extends State<ModuleScreen> {
                       ],
                     );
                   } else {
-                    AppData.instance.updateServiceCommission(
+                    err = await AppData.instance.updateServiceCommission(
                       bookingId: booking.id,
                       serviceId: service.id,
                       employeeShare: newShare,
                       isPaid: isPaid,
                     );
-                    if (isPaid) {
+                    if (err == null && isPaid) {
                       AppData.instance.autoArchiveForEmployeePaid(booking.id);
                     }
+                  }
+                  if (!ctx.mounted) return;
+                  if (err != null) {
+                    setModalState(() => isSaving = false);
+                    AppSnackbar.showError(ctx, err);
+                    return;
                   }
                   Navigator.pop(ctx);
                   setState(() {});
@@ -3497,14 +3564,17 @@ class _ModuleScreenState extends State<ModuleScreen> {
                 icon: Icons.archive_outlined,
               );
               if (!confirmed) return;
-              data.archiveEmployeePayout(p.id);
-              if (mounted) {
-                setState(() {});
-                AppSnackbar.showInfo(
-                  context,
-                  'Cash advance of ₱${p.amount.toCurrency()} archived.',
-                );
+              final err = await data.archiveEmployeePayout(p.id);
+              if (!mounted) return;
+              if (err != null) {
+                AppSnackbar.showError(context, err);
+                return;
               }
+              setState(() {});
+              AppSnackbar.showInfo(
+                context,
+                'Cash advance of ₱${p.amount.toCurrency()} archived.',
+              );
             },
           ),
           const SizedBox(width: AppSpacing.xs),
@@ -3526,11 +3596,14 @@ class _ModuleScreenState extends State<ModuleScreen> {
                 isDanger: true,
               );
               if (!confirmed) return;
-              data.deleteEmployeePayout(p.id);
-              if (mounted) {
-                setState(() {});
-                AppSnackbar.showError(context, 'Cash advance record deleted.');
+              final err = await data.deleteEmployeePayout(p.id);
+              if (!mounted) return;
+              if (err != null) {
+                AppSnackbar.showError(context, err);
+                return;
               }
+              setState(() {});
+              AppSnackbar.showError(context, 'Cash advance record deleted.');
             },
           ),
         ],
@@ -3548,11 +3621,14 @@ class _ModuleScreenState extends State<ModuleScreen> {
       isDanger: true,
     );
     if (!confirmed) return;
-    data.removeEmployee(emp);
-    if (mounted) {
-      setState(() {});
-      AppSnackbar.showError(context, '${emp.name} removed.');
+    final err = await data.removeEmployee(emp);
+    if (!mounted) return;
+    if (err != null) {
+      AppSnackbar.showError(context, err);
+      return;
     }
+    setState(() {});
+    AppSnackbar.showError(context, '${emp.name} removed.');
   }
 
   Widget _buildJobItem(CustomerBooking booking, ServiceItem service) {
@@ -4558,7 +4634,7 @@ class _AddGenericRecordScreenState extends State<_AddGenericRecordScreen> {
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
     if (_isSaving) return;
     final valid = AppFormHelpers.validateAndFocusFirstInvalid(
       _formKey,
@@ -4590,8 +4666,9 @@ class _AddGenericRecordScreenState extends State<_AddGenericRecordScreen> {
       final cleanPhone = AppValidators.normalizePhMobile(_third.text);
       final role = _selectedRole ?? _roleOptions.first;
       final employee = widget.employee;
+      String? err;
       if (employee == null) {
-        data.addEmployee(
+        err = await data.addEmployee(
           Employee(
             name: cleanName,
             role: role,
@@ -4599,10 +4676,24 @@ class _AddGenericRecordScreenState extends State<_AddGenericRecordScreen> {
           ),
         );
       } else {
+        final prevName = employee.name;
+        final prevRole = employee.role;
+        final prevPhone = employee.phone;
         employee.name = cleanName;
         employee.role = role;
         employee.phone = cleanPhone;
-        data.updateEmployee(employee);
+        err = await data.updateEmployee(employee);
+        if (err != null) {
+          employee.name = prevName;
+          employee.role = prevRole;
+          employee.phone = prevPhone;
+        }
+      }
+      if (!mounted) return;
+      if (err != null) {
+        setState(() => _isSaving = false);
+        AppSnackbar.showError(context, err);
+        return;
       }
     }
     Navigator.pop(context, true);

@@ -47,6 +47,7 @@ class MasterService {
 
 class AppData extends ChangeNotifier with WidgetsBindingObserver {
   bool isLoading = true;
+  String? loadError;
   UserProfile? currentProfile;
   String? lastPermissionError;
   RealtimeChannel? _realtimeChannel;
@@ -199,6 +200,8 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
         return;
       }
 
+      final failedTables = <String>[];
+
       // Load bookings
       try {
         final bRes = await client.from('bookings').select();
@@ -207,6 +210,13 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
           bookings.add(CustomerBooking.fromMap(map));
         }
       } catch (_) {
+        if (canView(AppModuleKey.bookings) ||
+            canView(AppModuleKey.payments) ||
+            canView(AppModuleKey.archives) ||
+            canView(AppModuleKey.dashboard) ||
+            canView(AppModuleKey.reports)) {
+          failedTables.add('bookings');
+        }
         if (!silent) bookings.clear();
       }
 
@@ -218,6 +228,9 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
           employees.add(Employee.fromMap(map));
         }
       } catch (_) {
+        if (canView(AppModuleKey.employees) || canEdit(AppModuleKey.bookings)) {
+          failedTables.add('employees');
+        }
         if (!silent) employees.clear();
       }
 
@@ -229,6 +242,9 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
           materials.add(MaterialItem.fromMap(map));
         }
       } catch (_) {
+        if (canView(AppModuleKey.materials)) {
+          failedTables.add('materials');
+        }
         if (!silent) materials.clear();
       }
 
@@ -240,6 +256,11 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
           employeePayouts.add(EmployeePayout.fromMap(map));
         }
       } catch (_) {
+        if (canView(AppModuleKey.employees) ||
+            canView(AppModuleKey.archives) ||
+            canView(AppModuleKey.reports)) {
+          failedTables.add('payouts');
+        }
         if (!silent) employeePayouts.clear();
       }
 
@@ -253,8 +274,14 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
           }
         }
       } catch (_) {
-        // Keep seeded defaults or empty when denied.
+        if (canView(AppModuleKey.services) || canEdit(AppModuleKey.bookings)) {
+          failedTables.add('services');
+        }
       }
+
+      loadError = failedTables.isEmpty
+          ? null
+          : 'Could not load ${failedTables.join(', ')}. Check your connection and try again.';
 
       // Populate customers & payments derived from bookings
       customers.clear();
@@ -353,6 +380,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   void clearData() {
     _stopRealtimeSubscriptions();
     _refreshQueued = false;
+    loadError = null;
     bookings.clear();
     customers.clear();
     materials.clear();
@@ -433,37 +461,67 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     ]);
   }
 
-  void addMasterService(MasterService service) {
-    if (!_requireEdit(AppModuleKey.services, 'add services')) return;
+  Future<String?> addMasterService(MasterService service) async {
+    if (!_requireEdit(AppModuleKey.services, 'add services')) {
+      return lastPermissionError;
+    }
     masterServices.add(service);
     notifyListeners();
-    _safeSupabaseSyncMasterService(service);
-  }
-
-  void updateMasterService(MasterService service) {
-    if (!_requireEdit(AppModuleKey.services, 'edit services')) return;
-    final index = masterServices.indexWhere((item) => item.id == service.id);
-    if (index != -1) {
-      masterServices[index] = service;
+    final err = await _safeSupabaseSyncMasterService(service);
+    if (err != null) {
+      masterServices.removeWhere((item) => item.id == service.id);
       notifyListeners();
-      _safeSupabaseSyncMasterService(service);
     }
+    return err;
   }
 
-  void removeMasterService(MasterService service) {
-    if (!_requireEdit(AppModuleKey.services, 'delete services')) return;
-    masterServices.removeWhere((item) => item.id == service.id);
+  Future<String?> updateMasterService(MasterService service) async {
+    if (!_requireEdit(AppModuleKey.services, 'edit services')) {
+      return lastPermissionError;
+    }
+    final index = masterServices.indexWhere((item) => item.id == service.id);
+    if (index == -1) return 'Service not found.';
+    final previous = masterServices[index];
+    masterServices[index] = service;
     notifyListeners();
-    _safeSupabaseDelete('master_services', service.id);
+    final err = await _safeSupabaseSyncMasterService(service);
+    if (err != null) {
+      masterServices[index] = previous;
+      notifyListeners();
+    }
+    return err;
+  }
+
+  Future<String?> removeMasterService(MasterService service) async {
+    if (!_requireEdit(AppModuleKey.services, 'delete services')) {
+      return lastPermissionError;
+    }
+    final index = masterServices.indexWhere((item) => item.id == service.id);
+    if (index == -1) return 'Service not found.';
+    final previous = masterServices.removeAt(index);
+    notifyListeners();
+    final err = await _safeSupabaseDelete('master_services', service.id);
+    if (err != null) {
+      masterServices.insert(index.clamp(0, masterServices.length), previous);
+      notifyListeners();
+    }
+    return err;
   }
 
   // --- CRUD & Business Logic ---
 
-  void addBooking(CustomerBooking booking) {
-    if (!_requireEdit(AppModuleKey.bookings, 'add bookings')) return;
+  Future<String?> addBooking(CustomerBooking booking) async {
+    if (!_requireEdit(AppModuleKey.bookings, 'add bookings')) {
+      return lastPermissionError;
+    }
     bookings.insert(0, booking);
 
     // Sync or add customer
+    final prevCustomers = customers
+        .where(
+          (c) => c.name.toLowerCase() == booking.customerName.toLowerCase(),
+        )
+        .toList();
     customers.removeWhere(
       (c) => c.name.toLowerCase() == booking.customerName.toLowerCase(),
     );
@@ -491,28 +549,102 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     payments.insert(0, initialPayment);
 
     notifyListeners();
-    _safeSupabaseSyncBooking(booking);
-    _safeSupabaseSyncCustomer(customer);
-    _safeSupabaseSyncPayment(initialPayment);
+    final bookingErr = await _safeSupabaseSyncBooking(booking);
+    if (bookingErr != null) {
+      bookings.removeWhere((b) => b.id == booking.id);
+      payments.removeWhere((p) => p.id == initialPayment.id);
+      customers.removeWhere((c) => c.id == customer.id);
+      for (final prev in prevCustomers.reversed) {
+        customers.insert(0, prev);
+      }
+      notifyListeners();
+      return bookingErr;
+    }
+    final custErr = await _safeSupabaseSyncCustomer(customer);
+    final payErr = await _safeSupabaseSyncPayment(initialPayment);
+    return custErr ?? payErr;
   }
 
-  void updateBooking(CustomerBooking updated) {
-    if (!_requireEdit(AppModuleKey.bookings, 'edit bookings')) return;
-    final index = bookings.indexWhere((b) => b.id == updated.id);
-    if (index != -1) {
-      bookings[index] = updated;
-
-      final pIndex = payments.indexWhere((p) => p.bookingId == updated.id);
-      if (pIndex != -1) {
-        payments[pIndex].total = updated.totalAmount;
-        payments[pIndex].paid = updated.actualAmountPaid;
-        payments[pIndex].service = updated.servicesSummary;
-        _safeSupabaseSyncPayment(payments[pIndex]);
-      }
-
-      notifyListeners();
-      _safeSupabaseSyncBooking(updated);
+  Future<String?> updateBooking(CustomerBooking updated) async {
+    if (!_requireEdit(AppModuleKey.bookings, 'edit bookings')) {
+      return lastPermissionError;
     }
+    final index = bookings.indexWhere((b) => b.id == updated.id);
+    if (index == -1) return 'Booking not found.';
+    final prevBooking = bookings[index];
+    bookings[index] = updated;
+
+    final pIndex = payments.indexWhere((p) => p.bookingId == updated.id);
+    double? prevPayTotal;
+    double? prevPayPaid;
+    String? prevPayService;
+    if (pIndex != -1) {
+      prevPayTotal = payments[pIndex].total;
+      prevPayPaid = payments[pIndex].paid;
+      prevPayService = payments[pIndex].service;
+      payments[pIndex].total = updated.totalAmount;
+      payments[pIndex].paid = updated.actualAmountPaid;
+      payments[pIndex].service = updated.servicesSummary;
+    }
+
+    notifyListeners();
+    final bookingErr = await _safeSupabaseSyncBooking(updated);
+    if (bookingErr != null) {
+      bookings[index] = prevBooking;
+      if (pIndex != -1) {
+        payments[pIndex].total = prevPayTotal!;
+        payments[pIndex].paid = prevPayPaid!;
+        payments[pIndex].service = prevPayService!;
+      }
+      notifyListeners();
+      return bookingErr;
+    }
+    if (pIndex != -1) {
+      final payErr = await _safeSupabaseSyncPayment(payments[pIndex]);
+      if (payErr != null) return payErr;
+    }
+    return null;
+  }
+
+  Future<String?> recordAdditionalPaymentAsync({
+    required String bookingId,
+    required double paymentAmount,
+    String method = 'Cash',
+    String note = '',
+  }) async {
+    final bIndex = bookings.indexWhere((b) => b.id == bookingId);
+    if (bIndex == -1) return 'Booking not found';
+    final bookingSnapshot = CustomerBooking.fromMap(bookings[bIndex].toMap());
+    final pIndex = payments.indexWhere((p) => p.bookingId == bookingId);
+    final prevPayPaid = pIndex != -1 ? payments[pIndex].paid : null;
+    final prevPayMethod = pIndex != -1 ? payments[pIndex].method : null;
+
+    final validationErr = recordAdditionalPayment(
+      bookingId: bookingId,
+      paymentAmount: paymentAmount,
+      method: method,
+      note: note,
+    );
+    if (validationErr != null) return validationErr;
+
+    final bookingErr = await _safeSupabaseSyncBooking(bookings[bIndex]);
+    if (bookingErr != null) {
+      bookings[bIndex] = bookingSnapshot;
+      if (pIndex != -1) {
+        payments[pIndex].paid = prevPayPaid!;
+        payments[pIndex].method = prevPayMethod!;
+      } else {
+        payments.removeWhere((p) => p.bookingId == bookingId);
+      }
+      notifyListeners();
+      return bookingErr;
+    }
+    final syncedPayIdx = payments.indexWhere((p) => p.bookingId == bookingId);
+    if (syncedPayIdx != -1) {
+      final payErr = await _safeSupabaseSyncPayment(payments[syncedPayIdx]);
+      if (payErr != null) return payErr;
+    }
+    return null;
   }
 
   // Record additional installment payment with strict validation and reference number
@@ -560,6 +692,24 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     return null;
   }
 
+  Future<String?> updateBookingServiceStatusAsync(
+    String bookingId,
+    String newStatus,
+  ) async {
+    final bIndex = bookings.indexWhere((b) => b.id == bookingId);
+    if (bIndex == -1) return 'Booking not found';
+    final snapshot = CustomerBooking.fromMap(bookings[bIndex].toMap());
+    final err = updateBookingServiceStatus(bookingId, newStatus);
+    if (err != null) return err;
+
+    final syncErr = await _safeSupabaseSyncBooking(bookings[bIndex]);
+    if (syncErr != null) {
+      bookings[bIndex] = snapshot;
+      notifyListeners();
+    }
+    return syncErr;
+  }
+
   String? updateBookingServiceStatus(String bookingId, String newStatus) {
     if (!_requireEdit(AppModuleKey.bookings, 'update booking status')) {
       return lastPermissionError;
@@ -584,19 +734,27 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     return null;
   }
 
-  void updateBookingPaymentStatus(String bookingId, String newStatus) {
+  Future<String?> updateBookingPaymentStatus(
+    String bookingId,
+    String newStatus,
+  ) async {
     if (!_requireAnyEdit(
       [AppModuleKey.bookings, AppModuleKey.payments],
       'update payment status',
     )) {
-      return;
+      return lastPermissionError;
     }
     final bIndex = bookings.indexWhere((b) => b.id == bookingId);
-    if (bIndex != -1) {
-      bookings[bIndex].paymentStatus = newStatus;
+    if (bIndex == -1) return 'Booking not found.';
+    final snapshot = CustomerBooking.fromMap(bookings[bIndex].toMap());
+    bookings[bIndex].paymentStatus = newStatus;
+    notifyListeners();
+    final err = await _safeSupabaseSyncBooking(bookings[bIndex]);
+    if (err != null) {
+      bookings[bIndex] = snapshot;
       notifyListeners();
-      _safeSupabaseSyncBooking(bookings[bIndex]);
     }
+    return err;
   }
 
   void toggleServiceCommissionPaid({
@@ -618,43 +776,91 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  void updateServiceCommission({
+  Future<String?> updateServiceCommission({
     required String bookingId,
     required String serviceId,
     required double employeeShare,
     required bool isPaid,
-  }) {
-    if (!_requireEdit(AppModuleKey.employees, 'update job commission')) return;
-    final bIndex = bookings.indexWhere((b) => b.id == bookingId);
-    if (bIndex != -1) {
-      final sIndex = bookings[bIndex].services.indexWhere(
-        (s) => s.id == serviceId,
-      );
-      if (sIndex != -1) {
-        bookings[bIndex].services[sIndex].employeeShare = employeeShare;
-        bookings[bIndex].services[sIndex].commissionPaid = isPaid;
-        notifyListeners();
-        _safeSupabaseSyncBooking(bookings[bIndex]);
-      }
+  }) async {
+    if (!_requireEdit(AppModuleKey.employees, 'update job commission')) {
+      return lastPermissionError;
     }
+    final bIndex = bookings.indexWhere((b) => b.id == bookingId);
+    if (bIndex == -1) return 'Booking not found.';
+    final sIndex = bookings[bIndex].services.indexWhere(
+      (s) => s.id == serviceId,
+    );
+    if (sIndex == -1) return 'Service not found.';
+    final prevShare = bookings[bIndex].services[sIndex].employeeShare;
+    final prevPaid = bookings[bIndex].services[sIndex].commissionPaid;
+    bookings[bIndex].services[sIndex].employeeShare = employeeShare;
+    bookings[bIndex].services[sIndex].commissionPaid = isPaid;
+    notifyListeners();
+    final err = await _safeSupabaseSyncBooking(bookings[bIndex]);
+    if (err != null) {
+      bookings[bIndex].services[sIndex].employeeShare = prevShare;
+      bookings[bIndex].services[sIndex].commissionPaid = prevPaid;
+      notifyListeners();
+    }
+    return err;
   }
 
-  void removeBooking(String bookingId) {
+  Future<String?> removeBooking(String bookingId) async {
     if (!_requireAnyEdit(
       [AppModuleKey.bookings, AppModuleKey.archives],
       'delete bookings',
     )) {
-      return;
+      return lastPermissionError;
     }
+    final bIndex = bookings.indexWhere((b) => b.id == bookingId);
+    final removedBooking = bIndex != -1 ? bookings[bIndex] : null;
+    final removedPayments =
+        payments.where((p) => p.bookingId == bookingId).toList();
+    final removedCustomers =
+        customers.where((c) => c.id == bookingId).toList();
+
     bookings.removeWhere((b) => b.id == bookingId);
     payments.removeWhere((p) => p.bookingId == bookingId);
     customers.removeWhere((c) => c.id == bookingId);
     notifyListeners();
-    _safeSupabaseDelete('bookings', bookingId);
-    _safeSupabaseDelete('customers', bookingId);
+
+    final err = await _safeSupabaseDelete('bookings', bookingId);
+    if (err != null) {
+      if (removedBooking != null) {
+        bookings.insert(bIndex.clamp(0, bookings.length), removedBooking);
+      }
+      payments.insertAll(0, removedPayments);
+      customers.insertAll(0, removedCustomers);
+      notifyListeners();
+      return err;
+    }
+    await _safeSupabaseDelete('customers', bookingId);
+    return null;
   }
 
   // --- Archiving & Retention Methods ---
+  Future<String?> archiveBookingAsync(String bookingId) async {
+    if (!_requireAnyEdit(
+      [AppModuleKey.archives, AppModuleKey.payments, AppModuleKey.bookings],
+      'archive bookings',
+    )) {
+      return lastPermissionError;
+    }
+    final bIndex = bookings.indexWhere((b) => b.id == bookingId);
+    if (bIndex == -1) return 'Booking not found.';
+    final booking = bookings[bIndex];
+    if (booking.serviceStatus != 'Completed' || booking.paymentStatus != 'Paid') {
+      return 'Only completed and fully paid bookings can be archived.';
+    }
+    booking.isArchived = true;
+    notifyListeners();
+    final err = await _safeSupabaseSyncBooking(booking);
+    if (err != null) {
+      booking.isArchived = false;
+      notifyListeners();
+    }
+    return err;
+  }
   bool archiveBooking(String bookingId) {
     if (!_requireAnyEdit(
       [AppModuleKey.archives, AppModuleKey.payments, AppModuleKey.bookings],
@@ -700,21 +906,28 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     _safeSupabaseSyncBooking(booking);
   }
 
-  void unarchiveBooking(String bookingId) {
+  Future<String?> unarchiveBooking(String bookingId) async {
     if (!_requireEdit(AppModuleKey.archives, 'restore archived bookings')) {
-      return;
+      return lastPermissionError;
     }
     final bIndex = bookings.indexWhere((b) => b.id == bookingId);
-    if (bIndex != -1) {
-      final b = bookings[bIndex];
-      b.isArchived = false;
-      if (b.completedAt != null &&
-          DateTime.now().difference(b.completedAt!).inDays >= 3) {
-        b.completedAt = DateTime.now();
-      }
-      notifyListeners();
-      _safeSupabaseSyncBooking(b);
+    if (bIndex == -1) return 'Booking not found.';
+    final b = bookings[bIndex];
+    final prevArchived = b.isArchived;
+    final prevCompletedAt = b.completedAt;
+    b.isArchived = false;
+    if (b.completedAt != null &&
+        DateTime.now().difference(b.completedAt!).inDays >= 3) {
+      b.completedAt = DateTime.now();
     }
+    notifyListeners();
+    final err = await _safeSupabaseSyncBooking(b);
+    if (err != null) {
+      b.isArchived = prevArchived;
+      b.completedAt = prevCompletedAt;
+      notifyListeners();
+    }
+    return err;
   }
 
   void checkAndAutoArchive() {
@@ -722,56 +935,103 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   }
 
 
-  void deleteAllArchives() {
-    if (!_requireEdit(AppModuleKey.archives, 'delete all archives')) return;
+  Future<String?> deleteAllArchives() async {
+    if (!_requireEdit(AppModuleKey.archives, 'delete all archives')) {
+      return lastPermissionError;
+    }
     final archived = bookings.where((b) => b.isAutoArchived).toList();
     for (final b in archived) {
       bookings.remove(b);
-      _safeSupabaseDelete('bookings', b.id);
     }
     notifyListeners();
+    String? firstErr;
+    for (final b in archived) {
+      final err = await _safeSupabaseDelete('bookings', b.id);
+      if (err != null) {
+        firstErr ??= err;
+        bookings.add(b);
+      }
+    }
+    if (firstErr != null) notifyListeners();
+    return firstErr;
   }
 
   // --- Employees CRUD ---
-  void addEmployee(Employee employee) {
-    if (!_requireEdit(AppModuleKey.employees, 'add employees')) return;
+  Future<String?> addEmployee(Employee employee) async {
+    if (!_requireEdit(AppModuleKey.employees, 'add employees')) {
+      return lastPermissionError;
+    }
     employees.add(employee);
     notifyListeners();
-    _safeSupabaseSyncEmployees();
+    final err = await _safeSupabaseSyncEmployees();
+    if (err != null) {
+      employees.remove(employee);
+      notifyListeners();
+    }
+    return err;
   }
 
-  void updateEmployee(Employee employee) {
-    if (!_requireEdit(AppModuleKey.employees, 'edit employees')) return;
+  Future<String?> updateEmployee(Employee employee) async {
+    if (!_requireEdit(AppModuleKey.employees, 'edit employees')) {
+      return lastPermissionError;
+    }
     notifyListeners();
-    _safeSupabaseSyncEmployees();
+    return await _safeSupabaseSyncEmployees();
   }
 
-  void removeEmployee(Employee employee) {
-    if (!_requireEdit(AppModuleKey.employees, 'delete employees')) return;
-    employees.remove(employee);
+  Future<String?> removeEmployee(Employee employee) async {
+    if (!_requireEdit(AppModuleKey.employees, 'delete employees')) {
+      return lastPermissionError;
+    }
+    final index = employees.indexOf(employee);
+    if (index == -1) return 'Employee not found.';
+    employees.removeAt(index);
     notifyListeners();
-    _safeSupabaseDelete('employees', employee.id);
+    final err = await _safeSupabaseDelete('employees', employee.id);
+    if (err != null) {
+      employees.insert(index.clamp(0, employees.length), employee);
+      notifyListeners();
+    }
+    return err;
   }
 
   // --- Material Records CRUD ---
-  void addMaterial(MaterialItem material) {
-    if (!_requireEdit(AppModuleKey.materials, 'add materials')) return;
+  Future<String?> addMaterial(MaterialItem material) async {
+    if (!_requireEdit(AppModuleKey.materials, 'add materials')) {
+      return lastPermissionError;
+    }
     materials.insert(0, material);
     notifyListeners();
-    _safeSupabaseSyncMaterial(material);
+    final err = await _safeSupabaseSyncMaterial(material);
+    if (err != null) {
+      materials.remove(material);
+      notifyListeners();
+    }
+    return err;
   }
 
-  void updateMaterial(MaterialItem material) {
-    if (!_requireEdit(AppModuleKey.materials, 'edit materials')) return;
+  Future<String?> updateMaterial(MaterialItem material) async {
+    if (!_requireEdit(AppModuleKey.materials, 'edit materials')) {
+      return lastPermissionError;
+    }
     notifyListeners();
-    _safeSupabaseSyncMaterial(material);
+    return await _safeSupabaseSyncMaterial(material);
   }
 
-  void removeMaterial(MaterialItem material) {
-    if (!_requireEdit(AppModuleKey.materials, 'delete materials')) return;
-    materials.remove(material);
+  Future<String?> removeMaterial(MaterialItem material) async {
+    if (!_requireEdit(AppModuleKey.materials, 'delete materials')) {
+      return lastPermissionError;
+    }
+    final index = materials.indexOf(material);
+    if (index == -1) return 'Material record not found.';
+    materials.removeAt(index);
     notifyListeners();
-    _safeSupabaseDelete('materials', material.id);
+    final err = await _safeSupabaseDelete('materials', material.id);
+    if (err != null) {
+      materials.insert(index.clamp(0, materials.length), material);
+      notifyListeners();
+    }
+    return err;
   }
 
   // --- Employee Work Tracker & Commission Queries ---
@@ -863,7 +1123,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     return total;
   }
 
-  void addEmployeeCashAdvance(
+  Future<String?> addEmployeeCashAdvance(
     String employeeName,
     double amount, {
     DateTime? date,
@@ -871,38 +1131,55 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     String referenceNumber = '',
     String notes = '',
     String? relatedJobName,
-  }) {
-    if (!_requireEdit(AppModuleKey.employees, 'record cash advances')) return;
+  }) async {
+    if (!_requireEdit(AppModuleKey.employees, 'record cash advances')) {
+      return lastPermissionError;
+    }
     final index = employees.indexWhere(
       (e) => e.name.toLowerCase() == employeeName.toLowerCase(),
     );
-    if (index != -1) {
-      employees[index].cashAdvanceBalance += amount;
-      _safeSupabaseSyncEmployees();
+    if (index == -1) return 'Employee not found.';
+    final prevBalance = employees[index].cashAdvanceBalance;
+    employees[index].cashAdvanceBalance += amount;
 
-      final advancePayout = EmployeePayout(
-        id: 'advance_${DateTime.now().millisecondsSinceEpoch}',
-        employeeName: employeeName,
-        amount: amount,
-        date: date ?? DateTime.now(),
-        paymentMethod: paymentMethod,
-        referenceNumber: referenceNumber,
-        notes: notes.isNotEmpty
-            ? notes
-            : 'Advance payment given before job completion',
-        payoutType: 'Advance Payment',
-        paidServiceNames: relatedJobName != null
-            ? [relatedJobName]
-            : ['Advance Payment'],
-        paidJobCount: relatedJobName != null ? 1 : 0,
-      );
-      employeePayouts.insert(0, advancePayout);
+    final advancePayout = EmployeePayout(
+      id: 'advance_${DateTime.now().millisecondsSinceEpoch}',
+      employeeName: employeeName,
+      amount: amount,
+      date: date ?? DateTime.now(),
+      paymentMethod: paymentMethod,
+      referenceNumber: referenceNumber,
+      notes: notes.isNotEmpty
+          ? notes
+          : 'Advance payment given before job completion',
+      payoutType: 'Advance Payment',
+      paidServiceNames: relatedJobName != null
+          ? [relatedJobName]
+          : ['Advance Payment'],
+      paidJobCount: relatedJobName != null ? 1 : 0,
+    );
+    employeePayouts.insert(0, advancePayout);
+    notifyListeners();
+
+    final empErr = await _safeSupabaseSyncEmployees();
+    if (empErr != null) {
+      employees[index].cashAdvanceBalance = prevBalance;
+      employeePayouts.remove(advancePayout);
       notifyListeners();
-      _safeSupabaseSyncPayout(advancePayout);
+      return empErr;
     }
+    final payErr = await _safeSupabaseSyncPayout(advancePayout);
+    if (payErr != null) {
+      employees[index].cashAdvanceBalance = prevBalance;
+      employeePayouts.remove(advancePayout);
+      notifyListeners();
+      await _safeSupabaseSyncEmployees();
+      return payErr;
+    }
+    return null;
   }
 
-  void recordEmployeePayout({
+  Future<String?> recordEmployeePayout({
     required String employeeName,
     required double amount,
     required String paymentMethod,
@@ -912,8 +1189,26 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     String notes = '',
     required List<({String bookingId, String serviceId, String serviceName})>
     paidItems,
-  }) {
-    if (!_requireEdit(AppModuleKey.employees, 'record payouts')) return;
+  }) async {
+    if (!_requireEdit(AppModuleKey.employees, 'record payouts')) {
+      return lastPermissionError;
+    }
+    final affectedBookingIds = paidItems.map((i) => i.bookingId).toSet();
+    final bookingSnapshots = <int, CustomerBooking>{};
+    for (final id in affectedBookingIds) {
+      final bIndex = bookings.indexWhere((b) => b.id == id);
+      if (bIndex != -1) {
+        bookingSnapshots[bIndex] = CustomerBooking.fromMap(
+          bookings[bIndex].toMap(),
+        );
+      }
+    }
+    final empIndex = employees.indexWhere(
+      (e) => e.name.toLowerCase() == employeeName.toLowerCase(),
+    );
+    final prevCABalance =
+        empIndex != -1 ? employees[empIndex].cashAdvanceBalance : null;
+
     for (final item in paidItems) {
       final bIndex = bookings.indexWhere((b) => b.id == item.bookingId);
       if (bIndex != -1) {
@@ -922,21 +1217,14 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
         );
         if (sIndex != -1) {
           bookings[bIndex].services[sIndex].commissionPaid = true;
-          _safeSupabaseSyncBooking(bookings[bIndex]);
         }
       }
     }
 
-    if (deductedCA > 0) {
-      final index = employees.indexWhere(
-        (e) => e.name.toLowerCase() == employeeName.toLowerCase(),
-      );
-      if (index != -1) {
-        employees[index].cashAdvanceBalance -= deductedCA;
-        if (employees[index].cashAdvanceBalance < 0) {
-          employees[index].cashAdvanceBalance = 0;
-        }
-        _safeSupabaseSyncEmployees();
+    if (deductedCA > 0 && empIndex != -1) {
+      employees[empIndex].cashAdvanceBalance -= deductedCA;
+      if (employees[empIndex].cashAdvanceBalance < 0) {
+        employees[empIndex].cashAdvanceBalance = 0;
       }
     }
 
@@ -953,83 +1241,169 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       paidJobCount: paidItems.length,
     );
     employeePayouts.insert(0, payout);
-    notifyListeners();
-    _safeSupabaseSyncPayout(payout);
 
-    // Auto-archive each affected booking if now fully commission-paid + Completed + Paid
-    final affectedBookingIds = paidItems.map((i) => i.bookingId).toSet();
     for (final bookingId in affectedBookingIds) {
       autoArchiveForEmployeePaid(bookingId);
     }
+    notifyListeners();
+
+    void rollbackAll() {
+      for (final entry in bookingSnapshots.entries) {
+        bookings[entry.key] = entry.value;
+      }
+      if (empIndex != -1 && prevCABalance != null) {
+        employees[empIndex].cashAdvanceBalance = prevCABalance;
+      }
+      employeePayouts.remove(payout);
+      notifyListeners();
+    }
+
+    final payErr = await _safeSupabaseSyncPayout(payout);
+    if (payErr != null) {
+      rollbackAll();
+      return payErr;
+    }
+
+    if (deductedCA > 0 && empIndex != -1) {
+      final empErr = await _safeSupabaseSyncEmployees();
+      if (empErr != null) {
+        rollbackAll();
+        await _safeSupabaseDelete('employee_payouts', payout.id);
+        return empErr;
+      }
+    }
+
+    for (final bIndex in bookingSnapshots.keys) {
+      final bErr = await _safeSupabaseSyncBooking(bookings[bIndex]);
+      if (bErr != null) {
+        rollbackAll();
+        await _safeSupabaseDelete('employee_payouts', payout.id);
+        if (deductedCA > 0 && empIndex != -1) {
+          await _safeSupabaseSyncEmployees();
+        }
+        return bErr;
+      }
+    }
+    return null;
   }
 
-  void updateEmployeePayout({
+  Future<String?> updateEmployeePayout({
     required String payoutId,
     required double newAmount,
     required DateTime newDate,
     required String newPaymentMethod,
     required String newReferenceNumber,
     required String newNotes,
-  }) {
-    if (!_requireEdit(AppModuleKey.employees, 'update payouts')) return;
+  }) async {
+    if (!_requireEdit(AppModuleKey.employees, 'update payouts')) {
+      return lastPermissionError;
+    }
     final index = employeePayouts.indexWhere((p) => p.id == payoutId);
-    if (index != -1) {
-      final old = employeePayouts[index];
-      if (old.isAdvance) {
-        final empIndex = employees.indexWhere(
-          (e) => e.name.toLowerCase() == old.employeeName.toLowerCase(),
-        );
-        if (empIndex != -1) {
-          final diff = newAmount - old.amount;
-          employees[empIndex].cashAdvanceBalance += diff;
-          if (employees[empIndex].cashAdvanceBalance < 0) {
-            employees[empIndex].cashAdvanceBalance = 0;
-          }
-          _safeSupabaseSyncEmployees();
+    if (index == -1) return 'Payout not found.';
+    final old = employeePayouts[index];
+    final prevAmount = old.amount;
+    final prevDate = old.date;
+    final prevMethod = old.paymentMethod;
+    final prevRef = old.referenceNumber;
+    final prevNotes = old.notes;
+
+    int empIndex = -1;
+    double? prevCABalance;
+    if (old.isAdvance) {
+      empIndex = employees.indexWhere(
+        (e) => e.name.toLowerCase() == old.employeeName.toLowerCase(),
+      );
+      if (empIndex != -1) {
+        prevCABalance = employees[empIndex].cashAdvanceBalance;
+        final diff = newAmount - old.amount;
+        employees[empIndex].cashAdvanceBalance += diff;
+        if (employees[empIndex].cashAdvanceBalance < 0) {
+          employees[empIndex].cashAdvanceBalance = 0;
         }
       }
-      old.amount = newAmount;
-      old.date = newDate;
-      old.paymentMethod = newPaymentMethod;
-      old.referenceNumber = newReferenceNumber;
-      old.notes = newNotes;
-      notifyListeners();
-      _safeSupabaseSyncPayout(old);
     }
+    old.amount = newAmount;
+    old.date = newDate;
+    old.paymentMethod = newPaymentMethod;
+    old.referenceNumber = newReferenceNumber;
+    old.notes = newNotes;
+    notifyListeners();
+
+    final payErr = await _safeSupabaseSyncPayout(old);
+    if (payErr != null) {
+      old.amount = prevAmount;
+      old.date = prevDate;
+      old.paymentMethod = prevMethod;
+      old.referenceNumber = prevRef;
+      old.notes = prevNotes;
+      if (empIndex != -1 && prevCABalance != null) {
+        employees[empIndex].cashAdvanceBalance = prevCABalance;
+      }
+      notifyListeners();
+      return payErr;
+    }
+    if (empIndex != -1) {
+      final empErr = await _safeSupabaseSyncEmployees();
+      if (empErr != null) return empErr;
+    }
+    return null;
   }
 
-  void deleteEmployeePayout(String payoutId) {
-    if (!_requireEdit(AppModuleKey.employees, 'delete payouts')) return;
+  Future<String?> deleteEmployeePayout(String payoutId) async {
+    if (!_requireEdit(AppModuleKey.employees, 'delete payouts')) {
+      return lastPermissionError;
+    }
     final index = employeePayouts.indexWhere((p) => p.id == payoutId);
-    if (index != -1) {
-      final old = employeePayouts[index];
-      if (old.isAdvance) {
-        final empIndex = employees.indexWhere(
-          (e) => e.name.toLowerCase() == old.employeeName.toLowerCase(),
-        );
-        if (empIndex != -1) {
-          employees[empIndex].cashAdvanceBalance -= old.amount;
-          if (employees[empIndex].cashAdvanceBalance < 0) {
-            employees[empIndex].cashAdvanceBalance = 0;
-          }
-          _safeSupabaseSyncEmployees();
+    if (index == -1) return 'Payout not found.';
+    final old = employeePayouts[index];
+    int empIndex = -1;
+    double? prevCABalance;
+    if (old.isAdvance) {
+      empIndex = employees.indexWhere(
+        (e) => e.name.toLowerCase() == old.employeeName.toLowerCase(),
+      );
+      if (empIndex != -1) {
+        prevCABalance = employees[empIndex].cashAdvanceBalance;
+        employees[empIndex].cashAdvanceBalance -= old.amount;
+        if (employees[empIndex].cashAdvanceBalance < 0) {
+          employees[empIndex].cashAdvanceBalance = 0;
         }
       }
-      employeePayouts.removeAt(index);
-      notifyListeners();
-      _safeSupabaseDelete('employee_payouts', old.id);
     }
+    employeePayouts.removeAt(index);
+    notifyListeners();
+
+    final delErr = await _safeSupabaseDelete('employee_payouts', old.id);
+    if (delErr != null) {
+      employeePayouts.insert(index.clamp(0, employeePayouts.length), old);
+      if (empIndex != -1 && prevCABalance != null) {
+        employees[empIndex].cashAdvanceBalance = prevCABalance;
+      }
+      notifyListeners();
+      return delErr;
+    }
+    if (empIndex != -1) {
+      final empErr = await _safeSupabaseSyncEmployees();
+      if (empErr != null) return empErr;
+    }
+    return null;
   }
 
   /// Archive a cash advance payout (marks isArchived = true so it moves to Archives tab)
-  void archiveEmployeePayout(String payoutId) {
-    if (!_requireEdit(AppModuleKey.employees, 'archive payouts')) return;
-    final index = employeePayouts.indexWhere((p) => p.id == payoutId);
-    if (index != -1) {
-      employeePayouts[index].isArchived = true;
-      notifyListeners();
-      _safeSupabaseSyncPayout(employeePayouts[index]);
+  Future<String?> archiveEmployeePayout(String payoutId) async {
+    if (!_requireEdit(AppModuleKey.employees, 'archive payouts')) {
+      return lastPermissionError;
     }
+    final index = employeePayouts.indexWhere((p) => p.id == payoutId);
+    if (index == -1) return 'Payout not found.';
+    employeePayouts[index].isArchived = true;
+    notifyListeners();
+    final err = await _safeSupabaseSyncPayout(employeePayouts[index]);
+    if (err != null) {
+      employeePayouts[index].isArchived = false;
+      notifyListeners();
+    }
+    return err;
   }
 
   List<EmployeePayout> getEmployeePayoutHistory(String employeeName) {
@@ -1080,52 +1454,73 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       bookings.fold<double>(0.0, (sum, b) => sum + b.totalOwnerShare);
 
   // --- Supabase Persistence Methods ---
-  Future<void> _safeSupabaseSyncBooking(CustomerBooking booking) async {
+  String? _supabaseErrorMessage(Object e) {
+    if (e is AssertionError) {
+      // Supabase not initialized (e.g. unit tests) -> keep local state.
+      return null;
+    }
+    if (e is PostgrestException) {
+      return e.message.isNotEmpty ? e.message : 'Database request failed.';
+    }
+    return 'Could not save to server. Please check your connection and try again.';
+  }
+
+  Future<String?> _safeSupabaseSyncBooking(CustomerBooking booking) async {
     try {
       final client = Supabase.instance.client;
       await client.from('bookings').upsert(booking.toMap());
+      return null;
     } catch (e) {
       debugPrint('Supabase sync booking error: $e');
+      return _supabaseErrorMessage(e);
     }
   }
 
-  Future<void> _safeSupabaseSyncCustomer(Customer customer) async {
+  Future<String?> _safeSupabaseSyncCustomer(Customer customer) async {
     try {
       final client = Supabase.instance.client;
       await client.from('customers').upsert(customer.toMap());
+      return null;
     } catch (e) {
       debugPrint('Supabase sync customer error: $e');
+      return _supabaseErrorMessage(e);
     }
   }
 
-  Future<void> _safeSupabaseSyncPayment(Payment payment) async {
+  Future<String?> _safeSupabaseSyncPayment(Payment payment) async {
     try {
       final client = Supabase.instance.client;
       await client.from('payments').upsert(payment.toMap());
+      return null;
     } catch (e) {
       debugPrint('Supabase sync payment error: $e');
+      return _supabaseErrorMessage(e);
     }
   }
 
-  Future<void> _safeSupabaseSyncMaterial(MaterialItem material) async {
+  Future<String?> _safeSupabaseSyncMaterial(MaterialItem material) async {
     try {
       final client = Supabase.instance.client;
       await client.from('materials').upsert(material.toMap());
+      return null;
     } catch (e) {
       debugPrint('Supabase sync material error: $e');
+      return _supabaseErrorMessage(e);
     }
   }
 
-  Future<void> _safeSupabaseSyncPayout(EmployeePayout payout) async {
+  Future<String?> _safeSupabaseSyncPayout(EmployeePayout payout) async {
     try {
       final client = Supabase.instance.client;
       await client.from('employee_payouts').upsert(payout.toMap());
+      return null;
     } catch (e) {
       debugPrint('Supabase sync payout error: $e');
+      return _supabaseErrorMessage(e);
     }
   }
 
-  Future<void> _safeSupabaseSyncEmployees() async {
+  Future<String?> _safeSupabaseSyncEmployees() async {
     try {
       final client = Supabase.instance.client;
       if (employees.isNotEmpty) {
@@ -1133,17 +1528,21 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
             .from('employees')
             .upsert(employees.map((e) => e.toMap()).toList());
       }
+      return null;
     } catch (e) {
       debugPrint('Supabase sync employees error: $e');
+      return _supabaseErrorMessage(e);
     }
   }
 
-  Future<void> _safeSupabaseSyncMasterService(MasterService service) async {
+  Future<String?> _safeSupabaseSyncMasterService(MasterService service) async {
     try {
       final client = Supabase.instance.client;
       await client.from('master_services').upsert(service.toMap());
+      return null;
     } catch (e) {
       debugPrint('Supabase sync master service note: $e');
+      return _supabaseErrorMessage(e);
     }
   }
 
@@ -1297,12 +1696,14 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _safeSupabaseDelete(String table, String id) async {
+  Future<String?> _safeSupabaseDelete(String table, String id) async {
     try {
       final client = Supabase.instance.client;
       await client.from(table).delete().eq('id', id);
+      return null;
     } catch (e) {
       debugPrint('Supabase delete from $table error: $e');
+      return _supabaseErrorMessage(e);
     }
   }
 }

@@ -106,6 +106,31 @@ class DashboardScreen extends StatelessWidget {
           );
         }
 
+        if (data.loadError != null && data.bookings.isEmpty) {
+          return Column(
+            children: [
+              TmdsHeader.home(
+                title: _greeting(),
+                roleLabel: fullName,
+                avatarInitials: initials,
+                bottomOverlapSpace: 0,
+              ),
+              Expanded(
+                child: EmptyState(
+                  icon: Icons.cloud_off_outlined,
+                  title: 'Could not load dashboard',
+                  hint: data.loadError!,
+                  action: FilledButton.icon(
+                    onPressed: () => AppData.instance.initializeFromSupabase(),
+                    icon: const Icon(Icons.refresh, size: 18),
+                    label: const Text('Retry'),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+
         final revenue = data.bookings.fold<double>(
           0,
           (sum, b) => sum + b.actualAmountPaid,

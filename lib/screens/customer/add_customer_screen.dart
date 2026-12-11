@@ -927,6 +927,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
 
       final existing = widget.booking;
       if (existing != null) {
+        final prevSnapshot = CustomerBooking.fromMap(existing.toMap());
         existing.customerName = cleanName;
         existing.phone = cleanPhone;
         existing.address = cleanAddress;
@@ -943,7 +944,24 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
             note: 'Initial Payment / Downpayment',
           );
         }
-        AppData.instance.updateBooking(existing);
+        final err = await AppData.instance.updateBooking(existing);
+        if (!mounted) return;
+        if (err != null) {
+          existing.customerName = prevSnapshot.customerName;
+          existing.phone = prevSnapshot.phone;
+          existing.address = prevSnapshot.address;
+          existing.brand = prevSnapshot.brand;
+          existing.model = prevSnapshot.model;
+          existing.plateNumber = prevSnapshot.plateNumber;
+          existing.color = prevSnapshot.color;
+          existing.notes = prevSnapshot.notes;
+          existing.services = prevSnapshot.services;
+          existing.actualAmountPaid = prevSnapshot.actualAmountPaid;
+          existing.paymentHistory = prevSnapshot.paymentHistory;
+          setState(() => _isSaving = false);
+          AppSnackbar.showError(context, err);
+          return;
+        }
 
         AppSnackbar.showSuccess(
           context,
@@ -974,7 +992,13 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
           );
         }
 
-        AppData.instance.addBooking(newBooking);
+        final err = await AppData.instance.addBooking(newBooking);
+        if (!mounted) return;
+        if (err != null) {
+          setState(() => _isSaving = false);
+          AppSnackbar.showError(context, err);
+          return;
+        }
 
         AppSnackbar.showSuccess(
           context,
@@ -984,7 +1008,10 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
 
       Navigator.pop(context, true);
     } catch (e) {
-      AppSnackbar.showError(context, 'Error saving customer booking: $e');
+      if (mounted) {
+        setState(() => _isSaving = false);
+        AppSnackbar.showError(context, 'Error saving customer booking: $e');
+      }
     }
   }
 

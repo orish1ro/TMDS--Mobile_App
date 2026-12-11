@@ -46,9 +46,13 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
         icon: Icons.archive_outlined,
       );
       if (!confirmed) return;
-      if (AppData.instance.archiveBooking(_booking.id) && mounted) {
-        Navigator.pop(context);
+      final err = await AppData.instance.archiveBookingAsync(_booking.id);
+      if (!mounted) return;
+      if (err != null) {
+        AppSnackbar.showError(context, err);
+        return;
       }
+      Navigator.pop(context);
       return;
     }
 
@@ -70,8 +74,16 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
       );
       if (!confirmed) return;
 
-      AppData.instance.updateBookingServiceStatus(_booking.id, 'Released');
-      AppData.instance.archiveBooking(_booking.id);
+      final err = await AppData.instance.updateBookingServiceStatusAsync(
+        _booking.id,
+        'Released',
+      );
+      if (!mounted) return;
+      if (err != null) {
+        AppSnackbar.showError(context, err);
+        return;
+      }
+      await AppData.instance.archiveBookingAsync(_booking.id);
 
       if (mounted) {
         AppSnackbar.showSuccess(context, 'Vehicle released');
@@ -89,10 +101,12 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
     }
 
     try {
-      final errorMessage = AppData.instance.updateBookingServiceStatus(
+      final errorMessage = await AppData.instance
+          .updateBookingServiceStatusAsync(
         _booking.id,
         newStatus,
       );
+      if (!mounted) return;
       if (errorMessage != null) {
         AppSnackbar.showError(context, errorMessage);
         return;
