@@ -8,6 +8,7 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     Color bg;
     Color fg;
 
@@ -17,13 +18,13 @@ class StatusBadge extends StatelessWidget {
       case 'in progress':
       case 'inprogress':
       case 'working':
-        bg = AppColors.statusInProgressBg;
-        fg = AppColors.statusInProgressText;
+        bg = isDark ? AppColors.darkWarningBg : AppColors.statusInProgressBg;
+        fg = isDark ? AppColors.darkWarningText : AppColors.statusInProgressText;
         displayStatus = 'Working';
         break;
       case 'pending':
-        bg = AppColors.infoBg;
-        fg = AppColors.infoText;
+        bg = isDark ? AppColors.darkInfoBg : AppColors.infoBg;
+        fg = isDark ? AppColors.darkInfoText : AppColors.infoText;
         break;
       case 'completed':
       case 'complete':
@@ -31,24 +32,24 @@ class StatusBadge extends StatelessWidget {
       case 'paid':
       case 'active':
       case 'released':
-        bg = AppColors.successBg;
-        fg = AppColors.successText;
+        bg = isDark ? AppColors.darkSuccessBg : AppColors.successBg;
+        fg = isDark ? AppColors.darkSuccessText : AppColors.successText;
         break;
       case 'down payment paid':
       case 'balance due':
       case 'partial':
       case 'partially paid':
-        bg = AppColors.warningBg;
-        fg = AppColors.warningStrongText;
+        bg = isDark ? AppColors.darkWarningBg : AppColors.warningBg;
+        fg = isDark ? AppColors.darkWarningText : AppColors.warningStrongText;
         break;
       case 'unpaid':
-        bg = AppColors.dangerBg;
-        fg = AppColors.dangerText;
+        bg = isDark ? AppColors.darkDangerBg : AppColors.dangerBg;
+        fg = isDark ? AppColors.darkDangerText : AppColors.dangerText;
         break;
       case 'archived':
       default:
-        bg = AppColors.neutralBg;
-        fg = AppColors.mutedWarm;
+        bg = isDark ? AppColors.darkField : AppColors.neutralBg;
+        fg = isDark ? AppColors.darkMuted : AppColors.mutedWarm;
         break;
     }
 

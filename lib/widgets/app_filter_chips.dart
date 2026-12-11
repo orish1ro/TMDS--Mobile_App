@@ -43,14 +43,18 @@ class AppFilterChips<T> extends StatelessWidget {
         children: [
           for (int i = 0; i < items.length; i++) ...[
             if (i > 0) SizedBox(width: spacing),
-            _buildChip(theme, items[i]),
+            _buildChip(context, theme, items[i]),
           ],
         ],
       ),
     );
   }
 
-  Widget _buildChip(ThemeData theme, AppFilterChipItem<T> item) {
+  Widget _buildChip(
+    BuildContext context,
+    ThemeData theme,
+    AppFilterChipItem<T> item,
+  ) {
     final isSelected = item.value == selected;
     final text = item.count != null
         ? '${item.label} (${item.count})'
@@ -65,10 +69,10 @@ class AppFilterChips<T> extends StatelessWidget {
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,
       ),
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.ofCard(context),
       selectedColor: AppColors.burgundy,
       side: BorderSide(
-        color: isSelected ? AppColors.burgundy : AppColors.fieldBorder,
+        color: isSelected ? AppColors.burgundy : AppColors.ofBorder(context),
         width: 1.5,
       ),
       shape: RoundedRectangleBorder(
@@ -76,7 +80,7 @@ class AppFilterChips<T> extends StatelessWidget {
       ),
       labelStyle: theme.textTheme.labelMedium?.copyWith(
         fontSize: 12,
-        color: isSelected ? Colors.white : AppColors.inkWarm,
+        color: isSelected ? Colors.white : AppColors.ofInk(context),
         fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
       ),
       onSelected: (_) => onSelected(item.value),
@@ -108,16 +112,16 @@ class AppSegmentedFilter<T> extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.xs),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.ofCard(context),
           borderRadius: BorderRadius.circular(AppRadius.r16),
-          border: Border.all(color: AppColors.fieldBorder, width: 1.5),
+          border: Border.all(color: AppColors.ofBorder(context), width: 1.5),
           boxShadow: AppShadows.softCard,
         ),
         child: Row(
           children: [
             for (int i = 0; i < items.length; i++) ...[
               if (i > 0) const SizedBox(width: AppSpacing.xs),
-              Expanded(child: _buildSegment(theme, items[i])),
+              Expanded(child: _buildSegment(context, theme, items[i])),
             ],
           ],
         ),
@@ -125,7 +129,11 @@ class AppSegmentedFilter<T> extends StatelessWidget {
     );
   }
 
-  Widget _buildSegment(ThemeData theme, AppFilterChipItem<T> item) {
+  Widget _buildSegment(
+    BuildContext context,
+    ThemeData theme,
+    AppFilterChipItem<T> item,
+  ) {
     final isSelected = item.value == selected;
     return Material(
       color: Colors.transparent,
@@ -153,7 +161,7 @@ class AppSegmentedFilter<T> extends StatelessWidget {
                   item.label,
                   maxLines: 1,
                   style: theme.textTheme.labelMedium?.copyWith(
-                    color: isSelected ? Colors.white : AppColors.inkWarm,
+                    color: isSelected ? Colors.white : AppColors.ofInk(context),
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                   ),
                 ),
@@ -169,7 +177,7 @@ class AppSegmentedFilter<T> extends StatelessWidget {
                       fontSize: 12,
                       color: isSelected
                           ? Colors.white.withValues(alpha: 0.9)
-                          : AppColors.mutedWarm,
+                          : AppColors.ofMuted(context),
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -228,7 +236,7 @@ class AppGridFilter<T> extends StatelessWidget {
                   if (c > 0) SizedBox(width: spacing),
                   Expanded(
                     child: c < rows[r].length
-                        ? _buildCell(theme, rows[r][c])
+                        ? _buildCell(context, theme, rows[r][c])
                         : const SizedBox.shrink(),
                   ),
                 ],
@@ -240,7 +248,11 @@ class AppGridFilter<T> extends StatelessWidget {
     );
   }
 
-  Widget _buildCell(ThemeData theme, AppFilterChipItem<T> item) {
+  Widget _buildCell(
+    BuildContext context,
+    ThemeData theme,
+    AppFilterChipItem<T> item,
+  ) {
     final isSelected = item.value == selected;
     final text = item.count != null
         ? '${item.label} (${item.count})'
@@ -261,10 +273,10 @@ class AppGridFilter<T> extends StatelessWidget {
           ),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: isSelected ? AppColors.burgundy : Colors.white,
+            color: isSelected ? AppColors.burgundy : AppColors.ofCard(context),
             borderRadius: BorderRadius.circular(AppRadius.r12),
             border: Border.all(
-              color: isSelected ? AppColors.burgundy : AppColors.fieldBorder,
+              color: isSelected ? AppColors.burgundy : AppColors.ofBorder(context),
               width: 1.5,
             ),
           ),
@@ -276,7 +288,7 @@ class AppGridFilter<T> extends StatelessWidget {
               textAlign: TextAlign.center,
               style: theme.textTheme.labelMedium?.copyWith(
                 fontSize: 12,
-                color: isSelected ? Colors.white : AppColors.inkWarm,
+                color: isSelected ? Colors.white : AppColors.ofInk(context),
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
               ),
             ),

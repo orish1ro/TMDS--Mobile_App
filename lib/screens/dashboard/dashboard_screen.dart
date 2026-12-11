@@ -239,7 +239,9 @@ class DashboardScreen extends StatelessWidget {
                                             revenue,
                                             style: theme.textTheme.displayMedium
                                                 ?.copyWith(
-                                                  color: AppColors.burgundy,
+                                                  color: AppColors.ofMaroonAccent(
+                                                    context,
+                                                  ),
                                                 ),
                                           ),
                                         ),
@@ -247,10 +249,10 @@ class DashboardScreen extends StatelessWidget {
                                     ),
                                   ),
                                 if (canViewRevenue && canViewPayments)
-                                  const VerticalDivider(
+                                  VerticalDivider(
                                     width: AppSpacing.xl,
                                     thickness: 1,
-                                    color: AppColors.border,
+                                    color: AppColors.ofBorder(context),
                                   ),
                                 if (canViewPayments)
                                   Expanded(
@@ -286,7 +288,9 @@ class DashboardScreen extends StatelessWidget {
                                                     .textTheme
                                                     .displayMedium
                                                     ?.copyWith(
-                                                      color: AppColors.inkWarm,
+                                                      color: AppColors.ofInk(
+                                                        context,
+                                                      ),
                                                     ),
                                               ),
                                             ),
@@ -440,8 +444,12 @@ class DashboardScreen extends StatelessWidget {
                                       style: theme.textTheme.titleSmall
                                           ?.copyWith(
                                             color: booking.balance > 0
-                                                ? AppColors.burgundy
-                                                : AppColors.successText,
+                                                ? AppColors.ofMaroonAccent(
+                                                    context,
+                                                  )
+                                                : (AppColors.isDark(context)
+                                                      ? AppColors.darkSuccessText
+                                                      : AppColors.successText),
                                           ),
                                     ),
                                   ],
@@ -499,12 +507,12 @@ class _ShortcutTile extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: AppColors.softBurgundy,
+                  color: AppColors.ofSoftBurgundy(context),
                   borderRadius: BorderRadius.circular(AppRadius.r12),
                 ),
                 child: Icon(
                   item.icon,
-                  color: AppColors.burgundy,
+                  color: AppColors.ofMaroonAccent(context),
                   size: 22,
                 ),
               ),
@@ -517,7 +525,7 @@ class _ShortcutTile extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: theme.textTheme.labelMedium?.copyWith(
                     fontSize: 12,
-                    color: AppColors.inkWarm,
+                    color: AppColors.ofInk(context),
                     height: 1.2,
                   ),
                 ),

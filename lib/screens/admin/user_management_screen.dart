@@ -808,10 +808,13 @@ class _RolePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isAdmin = role == UserRole.admin;
+    final isDark = AppColors.isDark(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: isAdmin ? AppColors.softBurgundy : AppColors.infoBg,
+        color: isAdmin
+            ? (isDark ? AppColors.darkSoftBurgundy : AppColors.softBurgundy)
+            : (isDark ? AppColors.darkInfoBg : AppColors.infoBg),
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(
@@ -819,7 +822,9 @@ class _RolePill extends StatelessWidget {
         style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w700,
-          color: isAdmin ? AppColors.burgundy : AppColors.infoText,
+          color: isAdmin
+              ? (isDark ? AppColors.darkMaroonAccent : AppColors.burgundy)
+              : (isDark ? AppColors.darkInfoText : AppColors.infoText),
         ),
       ),
     );
@@ -849,8 +854,8 @@ class _RoleChoiceButton extends StatelessWidget {
         : OutlinedButton(
             onPressed: enabled ? onTap : null,
             style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.inkWarm,
-              side: const BorderSide(color: AppColors.border),
+              foregroundColor: AppColors.ofInk(context),
+              side: BorderSide(color: AppColors.ofBorder(context)),
             ),
             child: Text(label),
           );
@@ -883,7 +888,7 @@ class _LevelChip extends StatelessWidget {
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
           decoration: BoxDecoration(
-            color: selected ? AppColors.inkWarm : Colors.transparent,
+            color: selected ? AppColors.burgundy : Colors.transparent,
             borderRadius: BorderRadius.circular(AppRadius.r16),
           ),
           child: FittedBox(
@@ -892,7 +897,7 @@ class _LevelChip extends StatelessWidget {
               label,
               maxLines: 1,
               style: theme.textTheme.labelMedium?.copyWith(
-                color: selected ? Colors.white : AppColors.inkWarm,
+                color: selected ? Colors.white : AppColors.ofInk(context),
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
               ),
             ),

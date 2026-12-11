@@ -7,7 +7,7 @@ class AppCard extends StatefulWidget {
     required this.child,
     this.padding = const EdgeInsets.all(AppSpacing.cardPad),
     this.margin,
-    this.color = Colors.white,
+    this.color,
     this.borderColor,
     this.onTap,
     super.key,
@@ -16,7 +16,7 @@ class AppCard extends StatefulWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final EdgeInsetsGeometry? margin;
-  final Color color;
+  final Color? color;
   final Color? borderColor;
   final VoidCallback? onTap;
 
@@ -34,7 +34,7 @@ class _AppCardState extends State<AppCard> {
     final card = Container(
       margin: widget.margin,
       decoration: BoxDecoration(
-        color: widget.color,
+        color: widget.color ?? AppColors.ofCard(context),
         borderRadius: BorderRadius.circular(AppRadius.r16),
         border: widget.borderColor != null
             ? Border.all(color: widget.borderColor!)

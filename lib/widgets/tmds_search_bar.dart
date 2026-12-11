@@ -28,7 +28,7 @@ class TmdsSearchBar extends StatelessWidget {
       label: semanticLabel ?? hintText,
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.ofField(context),
           borderRadius: BorderRadius.circular(AppRadius.r12),
           boxShadow: AppShadows.softCard,
         ),
@@ -44,12 +44,12 @@ class TmdsSearchBar extends StatelessWidget {
               decoration: InputDecoration(
                 hintText: hintText,
                 hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                  color: AppColors.mutedWarm,
+                  color: AppColors.ofMuted(context),
                 ),
-                prefixIcon: const Icon(
+                prefixIcon: Icon(
                   Icons.search_rounded,
                   size: 20,
-                  color: AppColors.burgundy,
+                  color: AppColors.ofMaroonAccent(context),
                 ),
                 suffixIcon: value.text.isEmpty
                     ? null
@@ -59,10 +59,10 @@ class TmdsSearchBar extends StatelessWidget {
                           minWidth: 48,
                           minHeight: 48,
                         ),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.close_rounded,
                           size: 20,
-                          color: AppColors.mutedWarm,
+                          color: AppColors.ofMuted(context),
                         ),
                         onPressed: () {
                           controller.clear();
@@ -71,29 +71,29 @@ class TmdsSearchBar extends StatelessWidget {
                         },
                       ),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: AppColors.ofField(context),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.lg,
                   vertical: 14,
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppRadius.r12),
-                  borderSide: const BorderSide(
-                    color: AppColors.fieldBorder,
+                  borderSide: BorderSide(
+                    color: AppColors.ofBorder(context),
                     width: 1.5,
                   ),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppRadius.r12),
-                  borderSide: const BorderSide(
-                    color: AppColors.fieldBorder,
+                  borderSide: BorderSide(
+                    color: AppColors.ofBorder(context),
                     width: 1.5,
                   ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppRadius.r12),
-                  borderSide: const BorderSide(
-                    color: AppColors.burgundy,
+                  borderSide: BorderSide(
+                    color: AppColors.ofMaroonAccent(context),
                     width: 1.5,
                   ),
                 ),

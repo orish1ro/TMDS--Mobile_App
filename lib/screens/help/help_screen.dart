@@ -100,7 +100,7 @@ class _HelpScreenState extends State<HelpScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.ofBackground(context),
       body: Column(
         children: [
           const TmdsHeader(
@@ -201,7 +201,7 @@ class _HelpScreenState extends State<HelpScreen> {
                       hint:
                           'Try searching for booking, payment, commission, or archive.',
                     )
-                  : ListView(
+                  : SingleChildScrollView(
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: const EdgeInsets.fromLTRB(
@@ -210,7 +210,9 @@ class _HelpScreenState extends State<HelpScreen> {
                         AppSpacing.xl,
                         AppSpacing.xxl,
                       ),
-                      children: [
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                         // 1. Getting Started
                         if (matchesGettingStarted) ...[
                           Container(
@@ -230,9 +232,9 @@ class _HelpScreenState extends State<HelpScreen> {
                                   AppSpacing.lg,
                                   AppSpacing.lg,
                                 ),
-                                leading: const Icon(
+                                leading: Icon(
                                   Icons.rocket_launch_outlined,
-                                  color: AppColors.burgundy,
+                                  color: AppColors.ofMaroonAccent(context),
                                 ),
                                 title: Text(
                                   'Getting started',
@@ -433,6 +435,7 @@ class _HelpScreenState extends State<HelpScreen> {
                           ),
                       ],
                     ),
+                  ),
             ),
           ],
         ),
@@ -452,10 +455,10 @@ class _HelpScreenState extends State<HelpScreen> {
       button: true,
       label: label,
       child: Material(
-        color: Colors.white,
+        color: AppColors.ofCard(context),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.r12),
-          side: const BorderSide(color: AppColors.fieldBorder, width: 1.5),
+          side: BorderSide(color: AppColors.ofBorder(context), width: 1.5),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -470,7 +473,11 @@ class _HelpScreenState extends State<HelpScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(icon, size: 20, color: AppColors.burgundy),
+                  Icon(
+                    icon,
+                    size: 20,
+                    color: AppColors.ofMaroonAccent(context),
+                  ),
                   const SizedBox(height: 4),
                   FittedBox(
                     fit: BoxFit.scaleDown,
@@ -480,7 +487,7 @@ class _HelpScreenState extends State<HelpScreen> {
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         fontSize: 12,
-                        color: AppColors.inkWarm,
+                        color: AppColors.ofInk(context),
                         fontWeight: FontWeight.w600,
                       ),
                     ),

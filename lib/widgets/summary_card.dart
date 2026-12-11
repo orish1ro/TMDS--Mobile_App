@@ -20,8 +20,8 @@ class SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.r24),
+        color: AppColors.ofCard(context),
+        borderRadius: BorderRadius.circular(AppRadius.r16),
         boxShadow: AppShadows.softCard,
       ),
       clipBehavior: Clip.antiAlias,
@@ -38,7 +38,11 @@ class SummaryCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Icon(icon, color: AppColors.burgundy, size: 22),
+                    Icon(
+                      icon,
+                      color: AppColors.ofMaroonAccent(context),
+                      size: 22,
+                    ),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Align(
@@ -49,22 +53,22 @@ class SummaryCard extends StatelessWidget {
                           child: Text(
                             value,
                             maxLines: 1,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.4,
-                              fontFeatures: [FontFeature.tabularFigures()],
-                              color: AppColors.inkWarm,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                              color: AppColors.ofInk(context),
                             ),
                           ),
                         ),
                       ),
                     ),
                     if (onTap != null)
-                      const Icon(
+                      Icon(
                         Icons.chevron_right_rounded,
                         size: 18,
-                        color: AppColors.mutedWarm,
+                        color: AppColors.ofMuted(context),
                       ),
                   ],
                 ),

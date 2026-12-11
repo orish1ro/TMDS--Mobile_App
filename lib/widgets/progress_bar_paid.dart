@@ -6,15 +6,15 @@ class ProgressBarPaid extends StatelessWidget {
   const ProgressBarPaid({
     required this.value,
     this.height = 6,
-    this.trackColor = AppColors.neutralBg,
-    this.fillColor = AppColors.burgundy,
+    this.trackColor,
+    this.fillColor,
     super.key,
   });
 
   final double value;
   final double height;
-  final Color trackColor;
-  final Color fillColor;
+  final Color? trackColor;
+  final Color? fillColor;
 
   @override
   Widget build(BuildContext context) {
@@ -27,8 +27,10 @@ class ProgressBarPaid extends StatelessWidget {
         width: double.infinity,
         child: LinearProgressIndicator(
           value: clamped,
-          backgroundColor: trackColor,
-          valueColor: AlwaysStoppedAnimation<Color>(fillColor),
+          backgroundColor: trackColor ?? AppColors.ofField(context),
+          valueColor: AlwaysStoppedAnimation<Color>(
+            fillColor ?? AppColors.ofMaroonAccent(context),
+          ),
         ),
       ),
     );

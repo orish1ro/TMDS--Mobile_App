@@ -53,8 +53,8 @@ class FloatingNavBar extends StatelessWidget {
                   painter: _NotchedPillPainter(
                     radius: _radius,
                     notchRadius: 33,
-                    fillColor: Colors.white,
-                    borderColor: AppColors.fieldBorder,
+                    fillColor: AppColors.ofCard(context),
+                    borderColor: AppColors.ofBorder(context),
                   ),
                   child: ClipPath(
                     clipper: _NotchedPillClipper(
@@ -87,24 +87,29 @@ class FloatingNavBar extends StatelessWidget {
                               label: 'New',
                               child: Tooltip(
                                 message: 'New booking',
-                                child: InkWell(
-                                  onTap: onAddPressed,
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.pill,
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(bottom: 6),
-                                    child: Align(
-                                      alignment: Alignment.bottomCenter,
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          'New',
-                                          maxLines: 1,
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: AppColors.burgundy,
+                                child: Material(
+                                  color: Colors.transparent,
+                                  child: InkWell(
+                                    onTap: onAddPressed,
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.pill,
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(bottom: 6),
+                                      child: Align(
+                                        alignment: Alignment.bottomCenter,
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            'New',
+                                            maxLines: 1,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.ofMaroonAccent(
+                                                context,
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -246,7 +251,7 @@ class _NavSlotState extends State<_NavSlot> {
                           ),
                           decoration: BoxDecoration(
                             color: widget.isSelected
-                                ? AppColors.softBurgundy
+                                ? AppColors.ofSoftBurgundy(context)
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(AppRadius.pill),
                           ),
@@ -256,8 +261,8 @@ class _NavSlotState extends State<_NavSlot> {
                                 : widget.icon,
                             size: 22,
                             color: widget.isSelected
-                                ? AppColors.burgundy
-                                : AppColors.mutedWarm,
+                                ? AppColors.ofMaroonAccent(context)
+                                : AppColors.ofMuted(context),
                           ),
                         ),
                         const SizedBox(height: 1),
@@ -271,8 +276,8 @@ class _NavSlotState extends State<_NavSlot> {
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: widget.isSelected
-                                    ? AppColors.burgundy
-                                    : AppColors.mutedWarm,
+                                    ? AppColors.ofMaroonAccent(context)
+                                    : AppColors.ofMuted(context),
                               ),
                             ),
                           ),

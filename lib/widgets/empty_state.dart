@@ -31,11 +31,15 @@ class EmptyState extends StatelessWidget {
             Container(
               width: 56,
               height: 56,
-              decoration: const BoxDecoration(
-                color: AppColors.softBurgundy,
+              decoration: BoxDecoration(
+                color: AppColors.ofSoftBurgundy(context),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 28, color: AppColors.burgundy),
+              child: Icon(
+                icon,
+                size: 28,
+                color: AppColors.ofMaroonAccent(context),
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
             Text(

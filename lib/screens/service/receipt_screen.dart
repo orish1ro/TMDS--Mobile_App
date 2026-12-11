@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../models/customer_booking.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/money_text.dart';
@@ -28,11 +29,15 @@ class ReceiptScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.all(AppSpacing.xl),
       children: [
-        AppCard(
-          padding: const EdgeInsets.all(22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+        Theme(
+          data: AppTheme.lightTheme,
+          child: AppCard(
+            color: Colors.white,
+            padding: const EdgeInsets.all(22),
+            child: Builder(
+              builder: (context) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
               const Center(child: TmdsLogo(size: 40)),
               const SizedBox(height: AppSpacing.sm),
               Text(
@@ -124,6 +129,8 @@ class ReceiptScreen extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+            ),
           ),
         ),
         const SizedBox(height: 16),

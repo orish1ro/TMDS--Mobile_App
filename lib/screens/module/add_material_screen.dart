@@ -184,7 +184,7 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.ofBackground(context),
       body: Column(
         children: [
           TmdsHeader(
@@ -282,9 +282,9 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
                           const SizedBox(height: AppSpacing.sm),
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.photo_library_outlined,
-                        color: AppColors.burgundy,
+                        color: AppColors.ofMaroonAccent(context),
                       ),
                       const SizedBox(width: AppSpacing.md),
                       Expanded(
@@ -341,10 +341,10 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
                                 ? Container(
                                     width: 44,
                                     height: 44,
-                                    color: AppColors.neutralBg,
-                                    child: const Icon(
+                                    color: AppColors.ofField(context),
+                                    child: Icon(
                                       Icons.receipt_long_outlined,
-                                      color: AppColors.mutedWarm,
+                                      color: AppColors.ofMuted(context),
                                       size: 22,
                                     ),
                                   )
@@ -399,7 +399,7 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
                       }
                     },
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.burgundy,
+                    foregroundColor: AppColors.ofMaroonAccent(context),
                   ),
                   child: Text(
                     receiptPath == null

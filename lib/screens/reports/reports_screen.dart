@@ -77,7 +77,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final isWide = MediaQuery.sizeOf(context).width >= 900;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.ofBackground(context),
       body: Column(
         children: [
           TmdsHeader(
@@ -171,13 +171,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             end: now,
                           ),
                       builder: (context, child) => Theme(
-                        data: Theme.of(context).copyWith(
-                          colorScheme: const ColorScheme.light(
-                            primary: AppColors.burgundy,
-                            onPrimary: Colors.white,
-                            onSurface: AppColors.inkWarm,
-                          ),
-                        ),
+                        data: Theme.of(context),
                         child: child!,
                       ),
                     );
@@ -196,18 +190,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.background,
+                      color: AppColors.ofField(context),
                       borderRadius: BorderRadius.circular(AppRadius.r12),
                       border: Border.all(
-                        color: AppColors.fieldBorder,
+                        color: AppColors.ofBorder(context),
                         width: 1.5,
                       ),
                     ),
                     child: Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.calendar_month,
-                          color: AppColors.burgundy,
+                          color: AppColors.ofMaroonAccent(context),
                           size: 20,
                         ),
                         const SizedBox(width: AppSpacing.sm),
@@ -220,14 +214,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.titleSmall?.copyWith(
                               color: selectedDateRange == null
-                                  ? AppColors.mutedWarm
-                                  : AppColors.inkWarm,
+                                  ? AppColors.ofMuted(context)
+                                  : AppColors.ofInk(context),
                             ),
                           ),
                         ),
-                        const Icon(
+                        Icon(
                           Icons.keyboard_arrow_down_rounded,
-                          color: AppColors.inkWarm,
+                          color: AppColors.ofInk(context),
                         ),
                       ],
                     ),
@@ -300,7 +294,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
           // Progress card
           AppCard(
-            color: AppColors.cream,
+            color: AppColors.ofCream(context),
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.lg,
               vertical: AppSpacing.md,
@@ -310,12 +304,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
               leading: Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.softBurgundy,
+                  color: AppColors.ofSoftBurgundy(context),
                   borderRadius: BorderRadius.circular(AppRadius.r12),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.insights_outlined,
-                  color: AppColors.burgundy,
+                  color: AppColors.ofMaroonAccent(context),
                 ),
               ),
               title: Text(
@@ -394,7 +388,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                   MoneyText(
                                     booking.actualAmountPaid,
                                     style: theme.textTheme.titleSmall?.copyWith(
-                                      color: AppColors.burgundy,
+                                      color: AppColors.ofMaroonAccent(context),
                                     ),
                                   ),
                                   const SizedBox(height: 4),

@@ -866,16 +866,16 @@ class _ModuleScreenState extends State<ModuleScreen> {
             widget.module == AppModule.payments ||
             widget.module == AppModule.archives;
         return Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: AppColors.ofBackground(context),
           appBar: usesTmdsHeader
               ? null
               : AppBar(
             automaticallyImplyLeading: false,
             leading: (!isWide && Navigator.canPop(context))
                 ? IconButton(
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.arrow_back,
-                      color: AppColors.inkWarm,
+                      color: AppColors.ofInk(context),
                     ),
                     tooltip: 'Back',
                     onPressed: () => Navigator.pop(context),
@@ -1045,21 +1045,27 @@ class _ModuleScreenState extends State<ModuleScreen> {
               if (canEditBookings && !widget.embedded)
                 Tooltip(
                   message: 'Add booking',
-                  child: InkWell(
-                    onTap: _openAddCustomerAndService,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    child: Container(
-                      width: 48,
-                      height: 48,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.18),
-                      ),
-                      child: const Icon(
-                        Icons.person_add_alt_1,
-                        color: Colors.white,
-                        size: 20,
+                  child: Material(
+                    color: Colors.transparent,
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: _openAddCustomerAndService,
+                      splashColor: Colors.white.withValues(alpha: 0.2),
+                      highlightColor: Colors.white.withValues(alpha: 0.1),
+                      child: Container(
+                        width: 48,
+                        height: 48,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: 0.18),
+                        ),
+                        child: const Icon(
+                          Icons.person_add_alt_1,
+                          color: Colors.white,
+                          size: 20,
+                        ),
                       ),
                     ),
                   ),
@@ -1389,7 +1395,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
               children: [
                 Expanded(
                   child: AppCard(
-                    color: Colors.white,
+                    color: AppColors.ofCard(context),
                     padding: const EdgeInsets.all(AppSpacing.lg),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1405,7 +1411,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                           child: MoneyText(
                             collected,
                             style: theme.textTheme.displayMedium?.copyWith(
-                              color: AppColors.burgundy,
+                              color: AppColors.ofMaroonAccent(context),
                             ),
                           ),
                         ),
@@ -1416,7 +1422,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: AppCard(
-                    color: Colors.white,
+                    color: AppColors.ofCard(context),
                     padding: const EdgeInsets.all(AppSpacing.lg),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1497,17 +1503,22 @@ class _ModuleScreenState extends State<ModuleScreen> {
                     final booking = filtered[index];
                     final isPaid = booking.paymentStatus == 'Paid' ||
                         booking.balance <= 0;
+                    final isDark = AppColors.isDark(context);
                     return AppCard(
-                      color: isPaid ? AppColors.successBg : Colors.white,
+                      color: isPaid
+                          ? (isDark ? AppColors.darkSuccessBg : AppColors.successBg)
+                          : AppColors.ofCard(context),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             children: [
                               if (isPaid) ...[
-                                const Icon(
+                                Icon(
                                   Icons.check_circle_rounded,
-                                  color: AppColors.successText,
+                                  color: isDark
+                                      ? AppColors.darkSuccessText
+                                      : AppColors.successText,
                                   size: 20,
                                 ),
                                 const SizedBox(width: 8),
@@ -1816,7 +1827,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
                                   vertical: AppSpacing.xs,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.successBg,
+                                  color: AppColors.isDark(context)
+                                      ? AppColors.darkSuccessBg
+                                      : AppColors.successBg,
                                   borderRadius: BorderRadius.circular(
                                     AppRadius.pill,
                                   ),
@@ -1825,7 +1838,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
                                   'All paid up',
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.successText,
+                                    color: AppColors.isDark(context)
+                                        ? AppColors.darkSuccessText
+                                        : AppColors.successText,
                                   ),
                                 ),
                               )
@@ -1836,7 +1851,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                                   vertical: AppSpacing.xs,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.neutralBg,
+                                  color: AppColors.ofField(context),
                                   borderRadius: BorderRadius.circular(
                                     AppRadius.pill,
                                   ),
@@ -1845,7 +1860,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                                   'No jobs yet',
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.mutedWarm,
+                                    color: AppColors.ofMuted(context),
                                   ),
                                 ),
                               ),
@@ -2081,16 +2096,16 @@ class _ModuleScreenState extends State<ModuleScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
           return AlertDialog(
-            backgroundColor: Colors.white,
+            backgroundColor: AppColors.ofCard(ctx),
             surfaceTintColor: Colors.transparent,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppRadius.r28),
             ),
             title: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.currency_exchange,
-                  color: AppColors.burgundy,
+                  color: AppColors.ofMaroonAccent(ctx),
                   size: 22,
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -2159,11 +2174,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                             const Duration(days: 365),
                           ),
                           builder: (context, child) => Theme(
-                            data: Theme.of(context).copyWith(
-                              colorScheme: const ColorScheme.light(
-                                primary: AppColors.burgundy,
-                              ),
-                            ),
+                            data: Theme.of(context),
                             child: child!,
                           ),
                         );
@@ -2455,7 +2466,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
               : curJobsTotal;
 
           return AlertDialog(
-            backgroundColor: Colors.white,
+            backgroundColor: AppColors.ofCard(ctx),
             surfaceTintColor: Colors.transparent,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppRadius.r28),
@@ -2529,11 +2540,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                             const Duration(days: 365),
                           ),
                           builder: (context, child) => Theme(
-                            data: Theme.of(context).copyWith(
-                              colorScheme: const ColorScheme.light(
-                                primary: AppColors.burgundy,
-                              ),
-                            ),
+                            data: Theme.of(context),
                             child: child!,
                           ),
                         );
@@ -2968,16 +2975,16 @@ class _ModuleScreenState extends State<ModuleScreen> {
           final totalAdvances = advances.fold<double>(0, (sum, p) => sum + p.amount);
 
           return AlertDialog(
-            backgroundColor: Colors.white,
+            backgroundColor: AppColors.ofCard(ctx),
             surfaceTintColor: Colors.transparent,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppRadius.r28),
             ),
             title: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.currency_exchange,
-                  color: AppColors.burgundy,
+                  color: AppColors.ofMaroonAccent(ctx),
                   size: 22,
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -3108,7 +3115,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
           return AlertDialog(
-            backgroundColor: Colors.white,
+            backgroundColor: AppColors.ofCard(ctx),
             surfaceTintColor: Colors.transparent,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppRadius.r28),
@@ -3705,7 +3712,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
       itemBuilder: (context, index) {
         if (index == 0) {
           return AppCard(
-            color: AppColors.cream,
+            color: AppColors.ofCream(context),
             borderColor: Colors.transparent,
             child: Row(
               children: [
@@ -3753,10 +3760,10 @@ class _ModuleScreenState extends State<ModuleScreen> {
                             ? Container(
                                 width: 48,
                                 height: 48,
-                                color: AppColors.cream,
-                                child: const Icon(
+                                color: AppColors.ofCream(context),
+                                child: Icon(
                                   Icons.receipt_long_outlined,
-                                  color: AppColors.burgundy,
+                                  color: AppColors.ofMaroonAccent(context),
                                 ),
                               )
                             : Image.file(
@@ -3768,10 +3775,12 @@ class _ModuleScreenState extends State<ModuleScreen> {
                                     Container(
                                       width: 48,
                                       height: 48,
-                                      color: AppColors.cream,
-                                      child: const Icon(
+                                      color: AppColors.ofCream(context),
+                                      child: Icon(
                                         Icons.receipt_long_outlined,
-                                        color: AppColors.burgundy,
+                                        color: AppColors.ofMaroonAccent(
+                                          context,
+                                        ),
                                       ),
                                     ),
                               ),
@@ -4026,12 +4035,12 @@ class _ModuleScreenState extends State<ModuleScreen> {
                 decoration: BoxDecoration(
                   color: _archiveDateRange != null
                       ? AppColors.burgundy
-                      : Colors.white,
+                      : AppColors.ofCard(context),
                   borderRadius: BorderRadius.circular(AppRadius.r12),
                   border: Border.all(
                     color: _archiveDateRange != null
                         ? AppColors.burgundy
-                        : AppColors.fieldBorder,
+                        : AppColors.ofBorder(context),
                     width: 1.5,
                   ),
                 ),
@@ -4045,7 +4054,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                     Icons.date_range,
                     color: _archiveDateRange != null
                         ? Colors.white
-                        : AppColors.burgundy,
+                        : AppColors.ofMaroonAccent(context),
                   ),
                   onPressed: () async {
                   final range = await showDateRangePicker(
@@ -4055,13 +4064,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                     initialDateRange: _archiveDateRange,
                     builder: (context, child) {
                       return Theme(
-                        data: Theme.of(context).copyWith(
-                          colorScheme: const ColorScheme.light(
-                            primary: AppColors.burgundy,
-                            onPrimary: Colors.white,
-                            onSurface: AppColors.inkWarm,
-                          ),
-                        ),
+                        data: Theme.of(context),
                         child: child!,
                       );
                     },
@@ -4609,12 +4612,12 @@ class _AddGenericRecordScreenState extends State<_AddGenericRecordScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.ofBackground(context),
       appBar: AppBar(
         title: Text('${widget.employee != null ? 'Edit' : 'Add'} employee'),
         leading: IconButton(
           tooltip: 'Back',
-          icon: const Icon(Icons.arrow_back, color: AppColors.inkWarm),
+          icon: Icon(Icons.arrow_back, color: AppColors.ofInk(context)),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -4700,9 +4703,9 @@ class _AddGenericRecordScreenState extends State<_AddGenericRecordScreen> {
         ),
       ),
       bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: AppColors.border)),
+        decoration: BoxDecoration(
+          color: AppColors.ofCard(context),
+          border: Border(top: BorderSide(color: AppColors.ofBorder(context))),
         ),
         child: SafeArea(
           top: false,

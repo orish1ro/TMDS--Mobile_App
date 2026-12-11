@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_scale_controller.dart';
+import '../../core/theme/theme_mode_controller.dart';
 import '../../core/utils/validators.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_dialogs.dart';
@@ -386,12 +387,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final isWide = MediaQuery.sizeOf(context).width >= 900;
     return Scaffold(
-    backgroundColor: AppColors.background,
+    backgroundColor: AppColors.ofBackground(context),
     appBar: AppBar(
       automaticallyImplyLeading: false,
       leading: (!isWide && Navigator.canPop(context))
           ? IconButton(
-              icon: const Icon(Icons.arrow_back, color: AppColors.inkWarm),
+              icon: Icon(Icons.arrow_back, color: AppColors.ofInk(context)),
               tooltip: 'Back',
               onPressed: () => Navigator.pop(context),
             )
@@ -411,6 +412,112 @@ class _SettingsScreenState extends State<SettingsScreen> {
           style: Theme.of(context).textTheme.displayMedium,
         ),
         const SizedBox(height: 14),
+
+        // ── Appearance (Light / Dark / System) ───────────
+        _sectionLabel('Appearance'),
+        const SizedBox(height: 8),
+        AppCard(
+          child: ValueListenableBuilder<ThemeMode>(
+            valueListenable: ThemeModeController.instance.mode,
+            builder: (context, currentMode, _) {
+              final theme = Theme.of(context);
+              const options = [
+                (mode: ThemeMode.light, label: 'Light', icon: Icons.light_mode_outlined),
+                (mode: ThemeMode.dark, label: 'Dark', icon: Icons.dark_mode_outlined),
+                (mode: ThemeMode.system, label: 'System', icon: Icons.brightness_auto_outlined),
+              ];
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Theme mode', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Choose Light, Dark, or match your device setting.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
+                    children: [
+                      for (int i = 0; i < options.length; i++) ...[
+                        if (i > 0) const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: () {
+                            final opt = options[i];
+                            final selected = opt.mode == currentMode;
+                            return Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                onTap: () => ThemeModeController.instance
+                                    .setMode(opt.mode),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.r12,
+                                ),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  constraints: const BoxConstraints(
+                                    minHeight: 52,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.xs,
+                                    vertical: AppSpacing.sm,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? AppColors.burgundy
+                                        : AppColors.ofField(context),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.r12,
+                                    ),
+                                    border: Border.all(
+                                      color: selected
+                                          ? AppColors.burgundy
+                                          : AppColors.ofBorder(context),
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        opt.icon,
+                                        size: 18,
+                                        color: selected
+                                            ? Colors.white
+                                            : AppColors.ofMaroonAccent(context),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          opt.label,
+                                          maxLines: 1,
+                                          style: theme.textTheme.labelMedium
+                                              ?.copyWith(
+                                                color: selected
+                                                    ? Colors.white
+                                                    : AppColors.ofInk(context),
+                                                fontWeight: selected
+                                                    ? FontWeight.w700
+                                                    : FontWeight.w600,
+                                              ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          }(),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 18),
 
         // ── Display / Text size ───────────────────────────
         _sectionLabel('Display'),
@@ -449,8 +556,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             )
                           : OutlinedButton(
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: AppColors.inkWarm,
-                                side: const BorderSide(color: AppColors.border),
+                                foregroundColor: AppColors.ofInk(context),
+                                side: BorderSide(
+                                  color: AppColors.ofBorder(context),
+                                ),
                                 minimumSize: const Size(0, 56),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: AppSpacing.lg,

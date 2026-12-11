@@ -9,7 +9,7 @@ class StatCard extends StatelessWidget {
     required this.value,
     required this.icon,
     this.onTap,
-    this.accentColor = AppColors.burgundy,
+    this.accentColor,
     super.key,
   });
 
@@ -17,11 +17,12 @@ class StatCard extends StatelessWidget {
   final String value;
   final IconData icon;
   final VoidCallback? onTap;
-  final Color accentColor;
+  final Color? accentColor;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final effectiveAccent = accentColor ?? AppColors.ofMaroonAccent(context);
     return AppCard(
       onTap: onTap,
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -37,10 +38,10 @@ class StatCard extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: AppColors.softBurgundy,
+                    color: AppColors.ofSoftBurgundy(context),
                     borderRadius: BorderRadius.circular(AppRadius.r12),
                   ),
-                  child: Icon(icon, color: accentColor, size: 20),
+                  child: Icon(icon, color: effectiveAccent, size: 20),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
@@ -62,10 +63,10 @@ class StatCard extends StatelessWidget {
                   ),
                 ),
                 if (onTap != null)
-                  const Icon(
+                  Icon(
                     Icons.chevron_right_rounded,
                     size: 18,
-                    color: AppColors.mutedWarm,
+                    color: AppColors.ofMuted(context),
                   ),
               ],
             ),
@@ -76,7 +77,7 @@ class StatCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelMedium?.copyWith(
                 fontSize: 12,
-                color: AppColors.mutedWarm,
+                color: AppColors.ofMuted(context),
               ),
             ),
           ],

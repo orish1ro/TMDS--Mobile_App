@@ -49,6 +49,55 @@ abstract final class AppColors {
   static const inputFill = Color(0xfff4f1ee);
   static const burgundyInputFill = Color(0xff6e0b16);
   static const amberOrb = Color(0xfff5a623);
+
+  // Dark Mode Tokens
+  static const darkBackground = Color(0xff121011);
+  static const darkCard = Color(0xff1e1a1c);
+  static const darkField = Color(0xff262124);
+  static const darkBorder = Color(0xff433b3f);
+  static const darkInk = Color(0xfff5f1f2);
+  static const darkMuted = Color(0xffb8afb3);
+  static const darkMaroonAccent = Color(0xffff8a94);
+  static const darkSoftBurgundy = Color(0xff3a171c);
+  static const darkCream = Color(0xff251f21);
+  static const darkSuccessBg = Color(0xff122921);
+  static const darkSuccessText = Color(0xff6ee7b7);
+  static const darkWarningBg = Color(0xff2e2211);
+  static const darkWarningText = Color(0xfffcd34d);
+  static const darkInfoBg = Color(0xff16233b);
+  static const darkInfoText = Color(0xff93c5fd);
+  static const darkDangerBg = Color(0xff331619);
+  static const darkDangerText = Color(0xfffca5a5);
+
+  static bool isDark(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark;
+
+  static Color ofBackground(BuildContext context) =>
+      isDark(context) ? darkBackground : background;
+
+  static Color ofCard(BuildContext context) =>
+      isDark(context) ? darkCard : Colors.white;
+
+  static Color ofField(BuildContext context) =>
+      isDark(context) ? darkField : Colors.white;
+
+  static Color ofBorder(BuildContext context) =>
+      isDark(context) ? darkBorder : fieldBorder;
+
+  static Color ofInk(BuildContext context) =>
+      isDark(context) ? darkInk : inkWarm;
+
+  static Color ofMuted(BuildContext context) =>
+      isDark(context) ? darkMuted : mutedWarm;
+
+  static Color ofMaroonAccent(BuildContext context) =>
+      isDark(context) ? darkMaroonAccent : burgundy;
+
+  static Color ofSoftBurgundy(BuildContext context) =>
+      isDark(context) ? darkSoftBurgundy : softBurgundy;
+
+  static Color ofCream(BuildContext context) =>
+      isDark(context) ? darkCream : cream;
 }
 
 abstract final class AppSpacing {

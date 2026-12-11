@@ -132,7 +132,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     Expanded(
                       child: Scaffold(
-                        backgroundColor: AppColors.background,
+                        backgroundColor: AppColors.ofBackground(context),
                         body: content,
                       ),
                     ),
@@ -144,7 +144,7 @@ class _HomeScreenState extends State<HomeScreen> {
             return Scaffold(
               key: _scaffoldKey,
               extendBody: true,
-              backgroundColor: AppColors.background,
+              backgroundColor: AppColors.ofBackground(context),
               body: content,
               bottomNavigationBar: FloatingNavBar(
                 selectedIndex: effectiveIndex,

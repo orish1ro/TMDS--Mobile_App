@@ -37,18 +37,31 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
     'Other',
   ];
 
-  static ({Color bg, Color fg}) _getCategoryTint(String category) {
+  static ({Color bg, Color fg}) _getCategoryTint(
+    String category, {
+    bool isDark = false,
+  }) {
     switch (category) {
       case 'Car Detailer':
-        return (bg: AppColors.softBurgundy, fg: AppColors.burgundy);
+        return isDark
+            ? (bg: AppColors.darkSoftBurgundy, fg: AppColors.darkMaroonAccent)
+            : (bg: AppColors.softBurgundy, fg: AppColors.burgundy);
       case 'Master Detailer':
-        return (bg: AppColors.infoBg, fg: AppColors.infoText);
+        return isDark
+            ? (bg: AppColors.darkInfoBg, fg: AppColors.darkInfoText)
+            : (bg: AppColors.infoBg, fg: AppColors.infoText);
       case 'Car Painter':
-        return (bg: AppColors.successBg, fg: AppColors.successText);
+        return isDark
+            ? (bg: AppColors.darkSuccessBg, fg: AppColors.darkSuccessText)
+            : (bg: AppColors.successBg, fg: AppColors.successText);
       case 'Technician':
-        return (bg: AppColors.warningBg, fg: AppColors.warningStrongText);
+        return isDark
+            ? (bg: AppColors.darkWarningBg, fg: AppColors.darkWarningText)
+            : (bg: AppColors.warningBg, fg: AppColors.warningStrongText);
       default:
-        return (bg: AppColors.neutralBg, fg: AppColors.mutedWarm);
+        return isDark
+            ? (bg: AppColors.darkField, fg: AppColors.darkMuted)
+            : (bg: AppColors.neutralBg, fg: AppColors.mutedWarm);
     }
   }
 
@@ -67,7 +80,7 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
       builder: (context, _) {
         final canEditServices = AppData.instance.canEdit(AppModuleKey.services);
         return Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: AppColors.ofBackground(context),
           floatingActionButton: canEditServices
               ? FloatingActionButton.extended(
                   onPressed: () => _showServiceDialog(context),
@@ -178,7 +191,10 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
                                     const SizedBox(height: AppSpacing.md),
                         itemBuilder: (context, index) {
                           final service = filteredServices[index];
-                          final tint = _getCategoryTint(service.category);
+                          final tint = _getCategoryTint(
+                            service.category,
+                            isDark: AppColors.isDark(context),
+                          );
                           return _ServiceCard(
                             service: service,
                             categoryBg: tint.bg,
@@ -252,7 +268,7 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
         return StatefulBuilder(
           builder: (ctx, setDialogState) {
             return AlertDialog(
-              backgroundColor: Colors.white,
+              backgroundColor: AppColors.ofCard(ctx),
               surfaceTintColor: Colors.transparent,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppRadius.r28),
@@ -261,7 +277,7 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
                 children: [
                   Icon(
                     isEditing ? Icons.edit_outlined : Icons.add_circle_outline,
-                    color: AppColors.burgundy,
+                    color: AppColors.ofMaroonAccent(ctx),
                     size: 22,
                   ),
                   const SizedBox(width: AppSpacing.sm),
@@ -714,19 +730,20 @@ class _ServiceCard extends StatelessWidget {
             MoneyText(
               service.defaultPrice,
               style: theme.textTheme.titleSmall?.copyWith(
-                color: AppColors.burgundy,
+                color: AppColors.ofMaroonAccent(context),
                 fontWeight: FontWeight.w700,
               ),
             ),
 
-            // Overflow menu with >=48dp tap area
-            ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              child: PopupMenuButton<String>(
+            // Overflow menu with >=48dp tap area (only when user can edit/delete)
+            if (onTap != null || onDelete != null)
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                child: PopupMenuButton<String>(
                 tooltip: 'Service options',
-                icon: const Icon(
+                icon: Icon(
                   Icons.more_vert,
-                  color: AppColors.mutedWarm,
+                  color: AppColors.ofMuted(context),
                   size: 22,
                 ),
                 shape: RoundedRectangleBorder(
@@ -773,7 +790,9 @@ class _ServiceCard extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
+            )
+            else
+              const SizedBox(width: 8),
           ],
         ),
       ),

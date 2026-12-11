@@ -14,13 +14,14 @@ class SkeletonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final shimmer = AppColors.ofField(context);
     return Container(
       height: height,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.r24),
-        border: Border.all(color: AppColors.border),
+        color: AppColors.ofCard(context),
+        borderRadius: BorderRadius.circular(AppRadius.r16),
+        border: Border.all(color: AppColors.ofBorder(context)),
         boxShadow: AppShadows.softCard,
       ),
       child: Column(
@@ -31,7 +32,7 @@ class SkeletonCard extends StatelessWidget {
             height: 14,
             width: 140,
             decoration: BoxDecoration(
-              color: AppColors.neutralBg,
+              color: shimmer,
               borderRadius: BorderRadius.circular(AppRadius.pill),
             ),
           ),
@@ -41,7 +42,7 @@ class SkeletonCard extends StatelessWidget {
               height: 12,
               width: i == lines - 1 ? 200 : double.infinity,
               decoration: BoxDecoration(
-                color: AppColors.neutralBg,
+                color: shimmer,
                 borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
             ),

@@ -626,9 +626,11 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                           return Container(
                             padding: const EdgeInsets.all(AppSpacing.md),
                             decoration: BoxDecoration(
-                              color: AppColors.paper,
+                              color: AppColors.ofField(context),
                               borderRadius: BorderRadius.circular(AppRadius.r12),
-                              border: Border.all(color: AppColors.border),
+                              border: Border.all(
+                                color: AppColors.ofBorder(context),
+                              ),
                             ),
                             child: Column(
                               children: [
@@ -644,7 +646,9 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                                       empShare,
                                       style: theme.textTheme.labelMedium?.copyWith(
                                         fontWeight: FontWeight.w700,
-                                        color: AppColors.burgundy,
+                                        color: AppColors.ofMaroonAccent(
+                                          context,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -662,7 +666,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                                       ownerShare,
                                       style: theme.textTheme.labelMedium?.copyWith(
                                         fontWeight: FontWeight.w700,
-                                        color: AppColors.inkWarm,
+                                        color: AppColors.ofInk(context),
                                       ),
                                     ),
                                   ],
@@ -684,8 +688,10 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                         child: OutlinedButton(
                           onPressed: () => Navigator.pop(dialogCtx),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.mutedWarm,
-                            side: const BorderSide(color: AppColors.border),
+                            foregroundColor: AppColors.ofMuted(context),
+                            side: BorderSide(
+                              color: AppColors.ofBorder(context),
+                            ),
                           ),
                           child: const Text('Cancel'),
                         ),
@@ -992,7 +998,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.ofBackground(context),
         body: Column(
           children: [
             TmdsHeader(
@@ -1069,9 +1075,9 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
   Widget _buildStickyBottomBar(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.border)),
+      decoration: BoxDecoration(
+        color: AppColors.ofCard(context),
+        border: Border(top: BorderSide(color: AppColors.ofBorder(context))),
       ),
       child: SafeArea(
         top: false,
@@ -1639,8 +1645,8 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                 children: [
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.inkWarm,
-                      side: const BorderSide(color: AppColors.border),
+                      foregroundColor: AppColors.ofInk(context),
+                      side: BorderSide(color: AppColors.ofBorder(context)),
                       minimumSize: const Size(0, 48),
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.lg,
@@ -1652,14 +1658,14 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                     child: Text(
                       '₱0 (Pending)',
                       style: theme.textTheme.labelMedium?.copyWith(
-                        color: AppColors.inkWarm,
+                        color: AppColors.ofInk(context),
                       ),
                     ),
                   ),
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.burgundyDark,
-                      backgroundColor: AppColors.softBurgundy,
+                      foregroundColor: AppColors.ofMaroonAccent(context),
+                      backgroundColor: AppColors.ofSoftBurgundy(context),
                       side: BorderSide.none,
                       minimumSize: const Size(0, 48),
                       padding: const EdgeInsets.symmetric(
@@ -1956,7 +1962,9 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
               value,
               textAlign: TextAlign.right,
               style: theme.textTheme.titleSmall?.copyWith(
-                color: highlight ? AppColors.burgundy : AppColors.inkWarm,
+                color: highlight
+                    ? AppColors.ofMaroonAccent(context)
+                    : AppColors.ofInk(context),
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -2008,27 +2016,29 @@ class _StepNode extends StatelessWidget {
                   color: isActive
                       ? AppColors.burgundy
                       : isCompleted
-                      ? AppColors.softBurgundy
-                      : Colors.white,
+                      ? AppColors.ofSoftBurgundy(context)
+                      : AppColors.ofCard(context),
                   border: Border.all(
                     color: highlighted
-                        ? AppColors.burgundy
-                        : AppColors.fieldBorder,
+                        ? AppColors.ofMaroonAccent(context)
+                        : AppColors.ofBorder(context),
                     width: 1.5,
                   ),
                 ),
                 child: isCompleted
-                    ? const Icon(
+                    ? Icon(
                         Icons.check_rounded,
                         size: 16,
-                        color: AppColors.burgundy,
+                        color: AppColors.ofMaroonAccent(context),
                       )
                     : Text(
                         number,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: isActive ? Colors.white : AppColors.mutedWarm,
+                          color: isActive
+                              ? Colors.white
+                              : AppColors.ofMuted(context),
                         ),
                       ),
               ),
@@ -2036,7 +2046,9 @@ class _StepNode extends StatelessWidget {
               Text(
                 label,
                 style: theme.textTheme.titleSmall?.copyWith(
-                  color: highlighted ? AppColors.burgundy : AppColors.mutedWarm,
+                  color: highlighted
+                      ? AppColors.ofMaroonAccent(context)
+                      : AppColors.ofMuted(context),
                 ),
               ),
             ],

@@ -12,7 +12,7 @@ Future<T?> showAppBottomSheet<T>({
     context: context,
     isScrollControlled: isScrollControlled,
     showDragHandle: true,
-    backgroundColor: Colors.white,
+    backgroundColor: AppColors.ofCard(context),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.r28)),
     ),
@@ -45,12 +45,12 @@ Future<bool> showConfirmDialog({
   IconData? icon,
   bool isDanger = false,
 }) async {
-  final accent = isDanger ? AppColors.danger : AppColors.burgundy;
+  final accent = isDanger ? AppColors.danger : AppColors.ofMaroonAccent(context);
 
   final result = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.ofCard(ctx),
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.r28),
@@ -72,7 +72,7 @@ Future<bool> showConfirmDialog({
       content: Text(
         message,
         style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
-              color: AppColors.mutedWarm,
+              color: AppColors.ofMuted(ctx),
             ),
       ),
       actions: [
@@ -80,13 +80,13 @@ Future<bool> showConfirmDialog({
           onPressed: () => Navigator.pop(ctx, false),
           child: Text(
             cancelLabel,
-            style: const TextStyle(color: AppColors.mutedWarm),
+            style: TextStyle(color: AppColors.ofMuted(ctx)),
           ),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(ctx, true),
           style: FilledButton.styleFrom(
-            backgroundColor: accent,
+            backgroundColor: isDanger ? AppColors.danger : AppColors.burgundy,
             minimumSize: const Size(0, 48),
           ),
           child: Text(confirmLabel),
@@ -117,7 +117,7 @@ Future<T?> showAppDialog<T>({
     context: context,
     barrierDismissible: barrierDismissible,
     builder: (ctx) => AlertDialog(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.ofCard(ctx),
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.r28),

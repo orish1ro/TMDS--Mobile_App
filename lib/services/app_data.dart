@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:tmds_app/core/utils/currency_format.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -47,6 +49,10 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   bool isLoading = true;
   UserProfile? currentProfile;
   String? lastPermissionError;
+  RealtimeChannel? _realtimeChannel;
+  Timer? _realtimeDebounce;
+  bool _isRefreshing = false;
+  bool _refreshQueued = false;
 
   AppData._() {
     _initMasterServices();
@@ -96,8 +102,17 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      refreshCurrentProfile();
+      refreshFromSupabaseSilent();
     }
+  }
+
+  @override
+  void dispose() {
+    _stopRealtimeSubscriptions();
+    try {
+      WidgetsBinding.instance.removeObserver(this);
+    } catch (_) {}
+    super.dispose();
   }
 
   Future<void> refreshCurrentProfile({bool notify = true}) async {
@@ -139,20 +154,40 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<void> initializeFromSupabase() async {
-    final client = Supabase.instance.client;
+  Future<void> refreshFromSupabaseSilent() =>
+      initializeFromSupabase(silent: true);
+
+  Future<void> initializeFromSupabase({bool silent = false}) async {
+    final SupabaseClient client;
+    try {
+      client = Supabase.instance.client;
+    } catch (_) {
+      isLoading = false;
+      notifyListeners();
+      return;
+    }
     if (client.auth.currentUser == null) {
+      _stopRealtimeSubscriptions();
       currentProfile = null;
       isLoading = false;
       notifyListeners();
       return;
     }
 
-    isLoading = true;
-    notifyListeners();
+    if (_isRefreshing) {
+      _refreshQueued = true;
+      return;
+    }
+    _isRefreshing = true;
+
+    if (!silent) {
+      isLoading = true;
+      notifyListeners();
+    }
     try {
       await refreshCurrentProfile(notify: false);
       if (currentProfile == null || !currentProfile!.active) {
+        _stopRealtimeSubscriptions();
         bookings.clear();
         customers.clear();
         materials.clear();
@@ -172,7 +207,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
           bookings.add(CustomerBooking.fromMap(map));
         }
       } catch (_) {
-        bookings.clear();
+        if (!silent) bookings.clear();
       }
 
       // Load employees
@@ -183,7 +218,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
           employees.add(Employee.fromMap(map));
         }
       } catch (_) {
-        employees.clear();
+        if (!silent) employees.clear();
       }
 
       // Load materials
@@ -194,7 +229,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
           materials.add(MaterialItem.fromMap(map));
         }
       } catch (_) {
-        materials.clear();
+        if (!silent) materials.clear();
       }
 
       // Load payouts
@@ -205,7 +240,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
           employeePayouts.add(EmployeePayout.fromMap(map));
         }
       } catch (_) {
-        employeePayouts.clear();
+        if (!silent) employeePayouts.clear();
       }
 
       // Load master services if table exists
@@ -248,14 +283,76 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
           ),
         );
       }
+
+      _startRealtimeSubscriptions();
     } catch (e) {
       debugPrint('Supabase initialize overall error: $e');
+    } finally {
+      _isRefreshing = false;
     }
     isLoading = false;
     notifyListeners();
+
+    if (_refreshQueued) {
+      _refreshQueued = false;
+      unawaited(refreshFromSupabaseSilent());
+    }
+  }
+
+  void _startRealtimeSubscriptions() {
+    if (_realtimeChannel != null) return;
+    try {
+      final client = Supabase.instance.client;
+      if (client.auth.currentUser == null) return;
+      final channel = client.channel('tmds-live-sync');
+      const tables = [
+        'bookings',
+        'customers',
+        'payments',
+        'employees',
+        'materials',
+        'employee_payouts',
+        'master_services',
+        'profiles',
+        'module_permissions',
+      ];
+      for (final table in tables) {
+        channel.onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: table,
+          callback: (_) => _scheduleSilentRefresh(),
+        );
+      }
+      channel.subscribe();
+      _realtimeChannel = channel;
+    } catch (_) {
+      // Safe when Supabase is not initialized (e.g. unit tests).
+    }
+  }
+
+  void _scheduleSilentRefresh() {
+    _realtimeDebounce?.cancel();
+    _realtimeDebounce = Timer(const Duration(milliseconds: 350), () {
+      refreshFromSupabaseSilent();
+    });
+  }
+
+  void _stopRealtimeSubscriptions() {
+    _realtimeDebounce?.cancel();
+    _realtimeDebounce = null;
+    final channel = _realtimeChannel;
+    _realtimeChannel = null;
+    if (channel != null) {
+      try {
+        Supabase.instance.client.removeChannel(channel);
+      } catch (_) {}
+    }
   }
 
   void clearData() {
+    _stopRealtimeSubscriptions();
+    _refreshQueued = false;
     bookings.clear();
     customers.clear();
     materials.clear();

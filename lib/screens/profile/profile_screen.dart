@@ -229,13 +229,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   children: [
-                    const CircleAvatar(
+                    CircleAvatar(
                       radius: 36,
-                      backgroundColor: AppColors.softBurgundy,
+                      backgroundColor: AppColors.ofSoftBurgundy(context),
                       child: Icon(
                         Icons.person,
                         size: 36,
-                        color: AppColors.burgundy,
+                        color: AppColors.ofMaroonAccent(context),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
@@ -263,8 +263,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       icon: const Icon(Icons.edit_outlined),
                       label: const Text('Edit profile'),
                       style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.softBurgundy,
-                        foregroundColor: AppColors.burgundy,
+                        backgroundColor: AppColors.ofSoftBurgundy(context),
+                        foregroundColor: AppColors.ofMaroonAccent(context),
                       ),
                     ),
                   ],
@@ -275,19 +275,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 padding: EdgeInsets.zero,
                 child: Column(
                   children: [
-                    const ListTile(
+                    ListTile(
                       leading: Icon(
                         Icons.business_outlined,
-                        color: AppColors.burgundy,
+                        color: AppColors.ofMaroonAccent(context),
                       ),
-                      title: Text('Business'),
-                      subtitle: Text('Tony Marapao Car Detailing Services'),
+                      title: const Text('Business'),
+                      subtitle: const Text('Tony Marapao Car Detailing Services'),
                     ),
-                    const Divider(height: 1, color: AppColors.border),
+                    Divider(height: 1, color: AppColors.ofBorder(context)),
                     ListTile(
-                      leading: const Icon(
+                      leading: Icon(
                         Icons.verified_user_outlined,
-                        color: AppColors.burgundy,
+                        color: AppColors.ofMaroonAccent(context),
                       ),
                       title: const Text('Account type'),
                       subtitle: Text(roleLabel),
@@ -301,8 +301,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           icon: const Icon(Icons.logout),
           label: const Text('Log out of TMDS'),
           style: FilledButton.styleFrom(
-            backgroundColor: AppColors.softBurgundy,
-            foregroundColor: AppColors.burgundy,
+            backgroundColor: AppColors.ofSoftBurgundy(context),
+            foregroundColor: AppColors.ofMaroonAccent(context),
           ),
         ),
       ],
@@ -312,11 +312,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         if (widget.embedded) return body;
 
         return Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: AppColors.ofBackground(context),
           appBar: AppBar(
             leading: IconButton(
               tooltip: 'Back',
-              icon: const Icon(Icons.arrow_back, color: AppColors.inkWarm),
+              icon: Icon(Icons.arrow_back, color: AppColors.ofInk(context)),
               onPressed: () => Navigator.pop(context),
             ),
             title: Text(

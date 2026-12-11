@@ -39,21 +39,21 @@ class AppSearchBar extends StatelessWidget {
             decoration: InputDecoration(
               hintText: hintText,
               hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                color: AppColors.mutedWarm,
+                color: AppColors.ofMuted(context),
               ),
-              prefixIcon: const Icon(
+              prefixIcon: Icon(
                 Icons.search_rounded,
                 size: 20,
-                color: AppColors.mutedWarm,
+                color: AppColors.ofMuted(context),
               ),
               suffixIcon: value.text.isEmpty
                   ? null
                   : IconButton(
                       tooltip: 'Clear search',
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.close_rounded,
                         size: 20,
-                        color: AppColors.mutedWarm,
+                        color: AppColors.ofMuted(context),
                       ),
                       onPressed: () {
                         controller.clear();
@@ -62,7 +62,7 @@ class AppSearchBar extends StatelessWidget {
                       },
                     ),
               filled: true,
-              fillColor: AppColors.inputFill,
+              fillColor: AppColors.ofField(context),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.lg,
                 vertical: 14,

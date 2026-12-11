@@ -194,7 +194,7 @@ class MoreScreen extends StatelessWidget {
                       offset: const Offset(0, -22),
                       child: Container(
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.ofCard(context),
                           borderRadius: BorderRadius.circular(14),
                           boxShadow: AppShadows.softCard,
                         ),
@@ -239,10 +239,10 @@ class MoreScreen extends StatelessWidget {
                                           fullName,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 15,
                                             fontWeight: FontWeight.w700,
-                                            color: AppColors.inkWarm,
+                                            color: AppColors.ofInk(context),
                                           ),
                                         ),
                                         const SizedBox(height: 2),
@@ -250,19 +250,19 @@ class MoreScreen extends StatelessWidget {
                                           roleLabel,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w500,
-                                            color: AppColors.mutedWarm,
+                                            color: AppColors.ofMuted(context),
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
                                   const SizedBox(width: AppSpacing.sm),
-                                  const Icon(
+                                  Icon(
                                     Icons.chevron_right,
-                                    color: AppColors.mutedWarm,
+                                    color: AppColors.ofMuted(context),
                                   ),
                                 ],
                               ),
@@ -349,7 +349,8 @@ class _MoreRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = isDanger ? AppColors.danger : AppColors.burgundy;
+    final isDark = AppColors.isDark(context);
+    final color = isDanger ? AppColors.danger : AppColors.ofMaroonAccent(context);
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 64),
       child: ListTile(
@@ -363,7 +364,9 @@ class _MoreRow extends StatelessWidget {
           width: 44,
           height: 44,
           decoration: BoxDecoration(
-            color: isDanger ? AppColors.dangerBg : AppColors.softBurgundy,
+            color: isDanger
+                ? (isDark ? AppColors.darkDangerBg : AppColors.dangerBg)
+                : AppColors.ofSoftBurgundy(context),
             borderRadius: BorderRadius.circular(AppRadius.r12),
           ),
           child: Icon(icon, color: color, size: 22),
@@ -371,7 +374,7 @@ class _MoreRow extends StatelessWidget {
         title: Text(
           title,
           style: theme.textTheme.titleMedium?.copyWith(
-            color: isDanger ? AppColors.danger : AppColors.inkWarm,
+            color: isDanger ? AppColors.danger : AppColors.ofInk(context),
           ),
         ),
         subtitle: Text(
@@ -382,7 +385,7 @@ class _MoreRow extends StatelessWidget {
         ),
         trailing: Icon(
           Icons.chevron_right_rounded,
-          color: isDanger ? AppColors.danger : AppColors.mutedWarm,
+          color: isDanger ? AppColors.danger : AppColors.ofMuted(context),
         ),
       ),
     );
@@ -430,11 +433,11 @@ class _RowDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Divider(
+    return Divider(
       height: 1,
       indent: AppSpacing.lg,
       endIndent: AppSpacing.lg,
-      color: AppColors.border,
+      color: AppColors.ofBorder(context),
     );
   }
 }

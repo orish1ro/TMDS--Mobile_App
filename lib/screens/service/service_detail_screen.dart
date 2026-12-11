@@ -115,13 +115,17 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
     return ListenableBuilder(
       listenable: AppData.instance,
       builder: (context, _) {
+        final latest = AppData.instance.bookings
+            .where((b) => b.id == _booking.id)
+            .firstOrNull;
+        if (latest != null) _booking = latest;
         final canEditBookings = AppData.instance.canEdit(AppModuleKey.bookings);
         return Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: AppColors.ofBackground(context),
           appBar: AppBar(
             leading: IconButton(
               tooltip: 'Back',
-              icon: const Icon(Icons.arrow_back, color: AppColors.inkWarm),
+              icon: Icon(Icons.arrow_back, color: AppColors.ofInk(context)),
               onPressed: () => Navigator.pop(context),
             ),
             title: Text(
@@ -297,20 +301,20 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                     ),
                   ),
                 ),
-                const Divider(height: 18, color: AppColors.border),
+                Divider(height: 18, color: AppColors.ofBorder(context)),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
                       'Total Due',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: AppColors.burgundy,
+                        color: AppColors.ofMaroonAccent(context),
                       ),
                     ),
                     MoneyText(
                       _booking.totalAmount,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: AppColors.burgundy,
+                        color: AppColors.ofMaroonAccent(context),
                       ),
                     ),
                   ],
@@ -486,7 +490,9 @@ class _StatusProgressStepper extends StatelessWidget {
                 Container(
                   height: 4,
                   decoration: BoxDecoration(
-                    color: i <= active ? AppColors.burgundy : AppColors.border,
+                    color: i <= active
+                        ? AppColors.ofMaroonAccent(context)
+                        : AppColors.ofBorder(context),
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                 ),
@@ -498,8 +504,8 @@ class _StatusProgressStepper extends StatelessWidget {
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     fontWeight: i == active ? FontWeight.w700 : FontWeight.w500,
                     color: i <= active
-                        ? AppColors.burgundy
-                        : AppColors.mutedWarm,
+                        ? AppColors.ofMaroonAccent(context)
+                        : AppColors.ofMuted(context),
                   ),
                 ),
               ],

@@ -27,15 +27,15 @@ class StepList extends StatelessWidget {
                 width: 26,
                 height: 26,
                 alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: AppColors.softBurgundy,
+                decoration: BoxDecoration(
+                  color: AppColors.ofSoftBurgundy(context),
                   shape: BoxShape.circle,
                 ),
                 child: Text(
                   '${i + 1}',
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: AppColors.burgundy,
+                    color: AppColors.ofMaroonAccent(context),
                   ),
                 ),
               ),

@@ -143,7 +143,7 @@ class _AppDropdownFieldState<T> extends FormFieldState<T> {
                               final itemLabel = _extractItemLabel(item);
                               return Material(
                                 color: isSelected
-                                    ? AppColors.softBurgundy
+                                    ? AppColors.ofSoftBurgundy(ctx)
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(
                                   AppRadius.r16,
@@ -177,8 +177,8 @@ class _AppDropdownFieldState<T> extends FormFieldState<T> {
                                                         ? FontWeight.w700
                                                         : FontWeight.w500,
                                                     color: isSelected
-                                                        ? AppColors.burgundyDark
-                                                        : AppColors.inkWarm,
+                                                        ? AppColors.ofMaroonAccent(ctx)
+                                                        : AppColors.ofInk(ctx),
                                                   ),
                                             ),
                                           ),
@@ -186,9 +186,9 @@ class _AppDropdownFieldState<T> extends FormFieldState<T> {
                                             const SizedBox(
                                               width: AppSpacing.sm,
                                             ),
-                                            const Icon(
+                                            Icon(
                                               Icons.check_rounded,
-                                              color: AppColors.burgundy,
+                                              color: AppColors.ofMaroonAccent(ctx),
                                               size: 22,
                                             ),
                                           ],
@@ -238,7 +238,9 @@ class _AppDropdownFieldState<T> extends FormFieldState<T> {
         decoration: InputDecoration(
           enabled: isEnabled,
           filled: true,
-          fillColor: isEnabled ? Colors.white : AppColors.neutralBg,
+          fillColor: isEnabled
+              ? AppColors.ofField(context)
+              : AppColors.ofBackground(context),
           labelText: widget.label,
           helperText: effectiveHelper,
           helperMaxLines: 2,
@@ -247,17 +249,21 @@ class _AppDropdownFieldState<T> extends FormFieldState<T> {
           prefixIcon: widget.prefixIcon != null
               ? Icon(
                   widget.prefixIcon,
-                  color: isEnabled ? AppColors.mutedWarm : AppColors.muted,
+                  color: isEnabled
+                      ? AppColors.ofMuted(context)
+                      : AppColors.ofMuted(context).withValues(alpha: 0.5),
                 )
               : null,
           suffixIcon: Icon(
             Icons.keyboard_arrow_down_rounded,
-            color: isEnabled ? AppColors.inkWarm : AppColors.muted,
+            color: isEnabled
+                ? AppColors.ofInk(context)
+                : AppColors.ofMuted(context).withValues(alpha: 0.5),
           ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadius.r12),
-            borderSide: const BorderSide(
-              color: AppColors.fieldBorder,
+            borderSide: BorderSide(
+              color: AppColors.ofBorder(context),
               width: 1.5,
             ),
           ),
@@ -265,15 +271,15 @@ class _AppDropdownFieldState<T> extends FormFieldState<T> {
             borderRadius: BorderRadius.circular(AppRadius.r12),
             borderSide: BorderSide(
               color: hasSelection
-                  ? AppColors.burgundy.withValues(alpha: 0.45)
-                  : AppColors.fieldBorder,
+                  ? AppColors.ofMaroonAccent(context).withValues(alpha: 0.45)
+                  : AppColors.ofBorder(context),
               width: 1.5,
             ),
           ),
           disabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadius.r12),
-            borderSide: const BorderSide(
-              color: AppColors.fieldBorder,
+            borderSide: BorderSide(
+              color: AppColors.ofBorder(context),
               width: 1.5,
             ),
           ),
@@ -284,7 +290,9 @@ class _AppDropdownFieldState<T> extends FormFieldState<T> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: isEnabled ? AppColors.inkWarm : AppColors.mutedWarm,
+                  color: isEnabled
+                      ? AppColors.ofInk(context)
+                      : AppColors.ofMuted(context),
                   fontWeight: FontWeight.w600,
                 ),
               )
@@ -294,7 +302,7 @@ class _AppDropdownFieldState<T> extends FormFieldState<T> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: AppColors.mutedWarm,
+                      color: AppColors.ofMuted(context),
                     ),
                   )
                 : const SizedBox.shrink()),

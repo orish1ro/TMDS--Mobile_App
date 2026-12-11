@@ -132,14 +132,18 @@ class _LoginScreenState extends State<LoginScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) => AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: AppColors.ofCard(context),
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.r28),
           ),
           title: Row(
             children: [
-              const Icon(Icons.lock_reset, color: AppColors.burgundy, size: 24),
+              Icon(
+                Icons.lock_reset,
+                color: AppColors.ofMaroonAccent(context),
+                size: 24,
+              ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(

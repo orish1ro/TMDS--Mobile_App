@@ -24,7 +24,7 @@ class TmdsDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Drawer(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.ofCard(context),
       surfaceTintColor: Colors.transparent,
       child: TmdsSideMenu(currentRoute: currentRoute, isInDrawer: true),
     );
@@ -83,10 +83,10 @@ class TmdsSideMenu extends StatelessWidget {
       duration: const Duration(milliseconds: 200),
       width: isInDrawer ? null : width,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.ofCard(context),
         border: isInDrawer
             ? null
-            : const Border(right: BorderSide(color: AppColors.border)),
+            : Border(right: BorderSide(color: AppColors.ofBorder(context))),
       ),
       child: SafeArea(
         child: Column(
