@@ -1,6 +1,10 @@
 -- ============================================================================
 -- TMDS User Management & Per-Module Permissions (Phase 1)
 -- ============================================================================
+-- SETUP ORDER (for a fresh database):
+--   1. Run supabase_schema.sql first (tables, columns, and RLS enabled).
+--   2. Run this file (supabase_permissions.sql) second.
+--
 -- MANUAL STEPS BEFORE RUNNING:
 -- 1. BACK UP YOUR DATABASE FIRST in Supabase Dashboard -> Database -> Backups.
 -- 2. Replace 'REPLACE_WITH_ADMIN_EMAIL' below with the exact email address of
@@ -319,12 +323,6 @@ CREATE POLICY "bookings_update_perm"
         OR public.has_permission('archives', 'edit')
         OR public.has_permission('employees', 'edit')
     );
-CREATE POLICY "bookings_delete_perm"
-    ON public.bookings FOR DELETE TO authenticated
-    USING (
-        public.has_permission('bookings', 'edit')
-        OR public.has_permission('archives', 'edit')
-    );
 
 -- customers (same rules as bookings)
 CREATE POLICY "customers_select_perm"
@@ -358,12 +356,6 @@ CREATE POLICY "customers_update_perm"
         OR public.has_permission('payments', 'edit')
         OR public.has_permission('archives', 'edit')
         OR public.has_permission('employees', 'edit')
-    );
-CREATE POLICY "customers_delete_perm"
-    ON public.customers FOR DELETE TO authenticated
-    USING (
-        public.has_permission('bookings', 'edit')
-        OR public.has_permission('archives', 'edit')
     );
 
 -- payments (same rules as bookings)
@@ -399,12 +391,6 @@ CREATE POLICY "payments_update_perm"
         OR public.has_permission('archives', 'edit')
         OR public.has_permission('employees', 'edit')
     );
-CREATE POLICY "payments_delete_perm"
-    ON public.payments FOR DELETE TO authenticated
-    USING (
-        public.has_permission('bookings', 'edit')
-        OR public.has_permission('archives', 'edit')
-    );
 
 -- employees (also readable by bookings edit so the worker dropdown works)
 CREATE POLICY "employees_select_perm"
@@ -420,9 +406,6 @@ CREATE POLICY "employees_update_perm"
     ON public.employees FOR UPDATE TO authenticated
     USING (public.has_permission('employees', 'edit'))
     WITH CHECK (public.has_permission('employees', 'edit'));
-CREATE POLICY "employees_delete_perm"
-    ON public.employees FOR DELETE TO authenticated
-    USING (public.has_permission('employees', 'edit'));
 
 -- employee_payouts
 CREATE POLICY "employee_payouts_select_perm"
@@ -438,12 +421,6 @@ CREATE POLICY "employee_payouts_update_perm"
     ON public.employee_payouts FOR UPDATE TO authenticated
     USING (public.has_permission('employees', 'edit'))
     WITH CHECK (public.has_permission('employees', 'edit'));
-CREATE POLICY "employee_payouts_delete_perm"
-    ON public.employee_payouts FOR DELETE TO authenticated
-    USING (
-        public.has_permission('employees', 'edit')
-        OR public.has_permission('archives', 'edit')
-    );
 
 -- materials (also readable by reports view because ReportsScreen sums data.materials)
 CREATE POLICY "materials_select_perm"
@@ -459,9 +436,6 @@ CREATE POLICY "materials_update_perm"
     ON public.materials FOR UPDATE TO authenticated
     USING (public.has_permission('materials', 'edit'))
     WITH CHECK (public.has_permission('materials', 'edit'));
-CREATE POLICY "materials_delete_perm"
-    ON public.materials FOR DELETE TO authenticated
-    USING (public.has_permission('materials', 'edit'));
 
 -- master_services (also readable by bookings edit so the Service Picker works)
 CREATE POLICY "master_services_select_perm"
@@ -477,8 +451,5 @@ CREATE POLICY "master_services_update_perm"
     ON public.master_services FOR UPDATE TO authenticated
     USING (public.has_permission('services', 'edit'))
     WITH CHECK (public.has_permission('services', 'edit'));
-CREATE POLICY "master_services_delete_perm"
-    ON public.master_services FOR DELETE TO authenticated
-    USING (public.has_permission('services', 'edit'));
 
 COMMIT;

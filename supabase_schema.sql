@@ -1,4 +1,10 @@
 -- TMDS Car Detailing Management System Schema
+--
+-- SETUP ORDER (for a fresh database):
+--   1. Run supabase_schema.sql first (creates tables, columns, and enables RLS).
+--   2. Run supabase_permissions.sql second (creates profiles/module_permissions,
+--      promotes the first admin, and applies granular per-module RLS policies).
+-- Both scripts are idempotent and safe to re-run without recreating open policies.
 
 CREATE TABLE IF NOT EXISTS public.customers (
     id TEXT PRIMARY KEY,
@@ -36,6 +42,7 @@ CREATE TABLE IF NOT EXISTS public.bookings (
     actual_amount_paid NUMERIC DEFAULT 0,
     service_status TEXT DEFAULT 'Pending',
     payment_status TEXT,
+    cancel_reason TEXT DEFAULT '',
     created_at TIMESTAMPTZ DEFAULT NOW(),
     completed_at TIMESTAMPTZ,
     is_archived BOOLEAN DEFAULT FALSE,
@@ -62,7 +69,9 @@ CREATE TABLE IF NOT EXISTS public.materials (
     date_purchased TIMESTAMPTZ DEFAULT NOW(),
     supplier TEXT,
     receipt_path TEXT,
-    notes TEXT
+    notes TEXT,
+    voided_at TIMESTAMPTZ,
+    void_reason TEXT DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS public.employee_payouts (
@@ -84,7 +93,8 @@ CREATE TABLE IF NOT EXISTS public.master_services (
     name TEXT NOT NULL,
     default_price NUMERIC NOT NULL DEFAULT 0,
     category TEXT NOT NULL,
-    description TEXT
+    description TEXT,
+    active BOOLEAN NOT NULL DEFAULT TRUE
 );
 
 CREATE TABLE IF NOT EXISTS public.vehicle_options (
@@ -100,9 +110,15 @@ ALTER TABLE public.employees
     ADD COLUMN IF NOT EXISTS "cashAdvanceBalance" NUMERIC DEFAULT 0;
 ALTER TABLE public.bookings
     ADD COLUMN IF NOT EXISTS payment_status TEXT,
+    ADD COLUMN IF NOT EXISTS cancel_reason TEXT DEFAULT '',
     ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ,
     ADD COLUMN IF NOT EXISTS is_archived BOOLEAN DEFAULT FALSE,
     ADD COLUMN IF NOT EXISTS payment_history JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE public.materials
+    ADD COLUMN IF NOT EXISTS voided_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS void_reason TEXT DEFAULT '';
+ALTER TABLE public.master_services
+    ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE;
 
 -- Enable RLS
 ALTER TABLE public.customers ENABLE ROW LEVEL SECURITY;
@@ -114,7 +130,8 @@ ALTER TABLE public.employee_payouts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.master_services ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.vehicle_options ENABLE ROW LEVEL SECURITY;
 
--- Replace the old anonymous policies with authenticated-only access.
+-- Drop any legacy anonymous or open "Allow authenticated all ..." policies.
+-- Granular RLS policies are managed in supabase_permissions.sql.
 DROP POLICY IF EXISTS "Allow anon all customers" ON public.customers;
 DROP POLICY IF EXISTS "Allow anon all employees" ON public.employees;
 DROP POLICY IF EXISTS "Allow anon all bookings" ON public.bookings;
@@ -128,27 +145,16 @@ DROP POLICY IF EXISTS "Allow authenticated all employee payouts" ON public.emplo
 DROP POLICY IF EXISTS "Allow authenticated all master services" ON public.master_services;
 DROP POLICY IF EXISTS "Allow authenticated all vehicle options" ON public.vehicle_options;
 
-CREATE POLICY "Allow authenticated all customers"
-    ON public.customers FOR ALL TO authenticated
-    USING (true) WITH CHECK (true);
-CREATE POLICY "Allow authenticated all employees"
-    ON public.employees FOR ALL TO authenticated
-    USING (true) WITH CHECK (true);
-CREATE POLICY "Allow authenticated all bookings"
-    ON public.bookings FOR ALL TO authenticated
-    USING (true) WITH CHECK (true);
-CREATE POLICY "Allow authenticated all payments"
-    ON public.payments FOR ALL TO authenticated
-    USING (true) WITH CHECK (true);
-CREATE POLICY "Allow authenticated all materials"
-    ON public.materials FOR ALL TO authenticated
-    USING (true) WITH CHECK (true);
-CREATE POLICY "Allow authenticated all employee payouts"
-    ON public.employee_payouts FOR ALL TO authenticated
-    USING (true) WITH CHECK (true);
-CREATE POLICY "Allow authenticated all master services"
-    ON public.master_services FOR ALL TO authenticated
-    USING (true) WITH CHECK (true);
-CREATE POLICY "Allow authenticated all vehicle options"
-    ON public.vehicle_options FOR ALL TO authenticated
+-- Vehicle options lookup table (read/add/update for authenticated users; no DELETE policy)
+DROP POLICY IF EXISTS "vehicle_options_select_auth" ON public.vehicle_options;
+DROP POLICY IF EXISTS "vehicle_options_insert_auth" ON public.vehicle_options;
+DROP POLICY IF EXISTS "vehicle_options_update_auth" ON public.vehicle_options;
+CREATE POLICY "vehicle_options_select_auth"
+    ON public.vehicle_options FOR SELECT TO authenticated
+    USING (true);
+CREATE POLICY "vehicle_options_insert_auth"
+    ON public.vehicle_options FOR INSERT TO authenticated
+    WITH CHECK (true);
+CREATE POLICY "vehicle_options_update_auth"
+    ON public.vehicle_options FOR UPDATE TO authenticated
     USING (true) WITH CHECK (true);
