@@ -276,8 +276,12 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
     String? assignedEmpName;
     String selectedRoleFilter = 'All roles';
 
-    final masterServices = AppData.instance.masterServices;
-    final employees = AppData.instance.employees;
+    final masterServices = AppData.instance.masterServices
+        .where((s) => s.active)
+        .toList();
+    final employees = AppData.instance.employees
+        .where((e) => e.active)
+        .toList();
 
     showAppBottomSheet(
       context: context,
@@ -739,18 +743,23 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                                       ? AppValidators.normalizePersonName(
                                           customWorkerController.text,
                                         )
-                                      : (assignedEmpName ?? 'Unassigned');
+                                      : (assignedEmpName == null ||
+                                              assignedEmpName == 'other_worker'
+                                          ? ''
+                                          : assignedEmpName!);
 
-                                  final empRole = employees
-                                      .firstWhere(
-                                        (e) => e.name == worker,
-                                        orElse: () => Employee(
-                                          name: '',
-                                          role: 'Specialist',
-                                          phone: '',
-                                        ),
-                                      )
-                                      .role;
+                                  final empRole = worker.isEmpty
+                                      ? ''
+                                      : employees
+                                            .firstWhere(
+                                              (e) => e.name == worker,
+                                              orElse: () => Employee(
+                                                name: '',
+                                                role: 'Specialist',
+                                                phone: '',
+                                              ),
+                                            )
+                                            .role;
 
                                   setState(() {
                                     _servicesError = null;

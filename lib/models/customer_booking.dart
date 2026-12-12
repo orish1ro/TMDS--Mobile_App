@@ -23,6 +23,7 @@ class CustomerBooking {
     DateTime? createdAt,
     this.completedAt,
     this.isArchived = false,
+    this.cancelReason = '',
   }) : vehicle =
            vehicle ??
            (brand.isNotEmpty || model.isNotEmpty
@@ -56,6 +57,9 @@ class CustomerBooking {
   DateTime createdAt;
   DateTime? completedAt;
   bool isArchived;
+  String cancelReason;
+
+  bool get isCancelled => serviceStatus.trim().toLowerCase() == 'cancelled';
 
   double get totalAmount =>
       services.fold<double>(0.0, (sum, item) => sum + item.price);
@@ -82,6 +86,9 @@ class CustomerBooking {
               _explicitServiceStatus == 'In-Progress')
           ? 'In Progress'
           : _explicitServiceStatus!;
+      if (normalized.toLowerCase() == 'cancelled') {
+        return 'Cancelled';
+      }
       if (normalized == 'Pending' && actualAmountPaid >= suggestedDownPayment) {
         return 'In Progress';
       }
@@ -223,6 +230,7 @@ class CustomerBooking {
     'created_at': createdAt.toIso8601String(),
     'completed_at': completedAt?.toIso8601String(),
     'is_archived': isArchived,
+    'cancel_reason': cancelReason,
     'services': services.map((s) => s.toMap()).toList(),
     'payment_history': paymentHistory.map((p) => p.toMap()).toList(),
   };
@@ -248,6 +256,7 @@ class CustomerBooking {
         ? DateTime.tryParse(map['completed_at'])
         : null,
     isArchived: map['is_archived'] ?? false,
+    cancelReason: map['cancel_reason']?.toString() ?? '',
     services:
         (map['services'] as List<dynamic>?)
             ?.map((e) => ServiceItem.fromMap(Map<String, dynamic>.from(e)))

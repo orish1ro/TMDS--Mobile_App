@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -13,6 +11,7 @@ import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_snackbar.dart';
 import '../../widgets/form_helpers.dart';
 import '../../widgets/page_container.dart';
+import '../../widgets/receipt_image.dart';
 import '../../widgets/tmds_header.dart';
 
 class AddMaterialScreen extends StatefulWidget {
@@ -34,6 +33,7 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
   late final TextEditingController _supplierCtrl;
 
   String? receiptPath;
+  Uint8List? _pendingReceiptBytes;
   String? _photoError;
   String? _productsError;
   bool _isSaving = false;
@@ -156,16 +156,41 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
     }
     int totalQty = _products.fold(0, (sum, item) => sum + item.quantity);
 
+    final recordId =
+        widget.material?.id ?? 'mat_${DateTime.now().millisecondsSinceEpoch}';
+    final oldReceiptPath = widget.material?.receiptPath;
+    var finalReceiptPath = receiptPath;
+    String? uploadedStoragePath;
+
+    if (_pendingReceiptBytes != null) {
+      final uploadRes = await data.uploadReceiptPhoto(
+        recordId,
+        _pendingReceiptBytes!,
+      );
+      if (!mounted) return;
+      if (uploadRes.error != null || uploadRes.path == null) {
+        setState(() => _isSaving = false);
+        AppSnackbar.showError(
+          context,
+          uploadRes.error ?? 'Could not upload receipt photo.',
+        );
+        return;
+      }
+      uploadedStoragePath = uploadRes.path;
+      finalReceiptPath = uploadedStoragePath;
+    }
+
     String? err;
     if (widget.material == null) {
       err = await data.addMaterial(
         MaterialItem(
+          id: recordId,
           name: cleanName,
           supplier: cleanSupplier,
           price: 0.0, // We use totalSpend instead
           totalSpend: overallPrice,
           quantity: totalQty,
-          receiptPath: receiptPath,
+          receiptPath: finalReceiptPath,
           items: _products,
         ),
       );
@@ -182,7 +207,7 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
       material.supplier = cleanSupplier;
       material.totalSpend = overallPrice;
       material.quantity = totalQty;
-      material.receiptPath = receiptPath;
+      material.receiptPath = finalReceiptPath;
       material.items = _products;
       err = await data.updateMaterial(material);
       if (err != null) {
@@ -195,13 +220,23 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
       }
     }
 
-    if (!mounted) return;
     if (err != null) {
+      if (uploadedStoragePath != null) {
+        await data.deleteReceiptPhoto(uploadedStoragePath);
+      }
+      if (!mounted) return;
       setState(() => _isSaving = false);
       AppSnackbar.showError(context, err);
       return;
     }
 
+    if (widget.material != null &&
+        AppData.isStorageReceiptPath(oldReceiptPath) &&
+        finalReceiptPath != oldReceiptPath) {
+      await data.deleteReceiptPhoto(oldReceiptPath);
+    }
+
+    if (!mounted) return;
     AppSnackbar.showSuccess(context, '$cleanName saved.');
     Navigator.pop(context, true);
   }
@@ -337,30 +372,20 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
                               title: 'Receipt photo',
                               icon: Icons.receipt_long_outlined,
                               content: (ctx) => Center(
-                                child: kIsWeb
-                                    ? const Padding(
-                                        padding: EdgeInsets.all(AppSpacing.xxl),
-                                        child: Icon(
-                                          Icons.receipt_long_outlined,
-                                          size: 64,
-                                          color: AppColors.mutedWarm,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.r16,
+                                  ),
+                                  child: _pendingReceiptBytes != null
+                                      ? Image.memory(
+                                          _pendingReceiptBytes!,
+                                          fit: BoxFit.contain,
+                                        )
+                                      : ReceiptImage(
+                                          path: receiptPath!,
+                                          fit: BoxFit.contain,
                                         ),
-                                      )
-                                    : ClipRRect(
-                                        borderRadius: BorderRadius.circular(
-                                          AppRadius.r16,
-                                        ),
-                                        child: Image.file(
-                                          File(receiptPath!),
-                                          errorBuilder: (_, _, _) => Container(
-                                            height: 120,
-                                            color: AppColors.ofField(context),
-                                            child: const Center(
-                                              child: Text('Photo not available'),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
+                                ),
                               ),
                               actions: [
                                 FilledButton(
@@ -372,32 +397,19 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
                           },
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(AppRadius.r12),
-                            child: kIsWeb
-                                ? Container(
-                                    width: 44,
-                                    height: 44,
-                                    color: AppColors.ofField(context),
-                                    child: Icon(
-                                      Icons.receipt_long_outlined,
-                                      color: AppColors.ofMuted(context),
-                                      size: 22,
-                                    ),
-                                  )
-                                : Image.file(
-                                    File(receiptPath!),
+                            child: _pendingReceiptBytes != null
+                                ? Image.memory(
+                                    _pendingReceiptBytes!,
                                     width: 44,
                                     height: 44,
                                     fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) => Container(
-                                      width: 44,
-                                      height: 44,
-                                      color: AppColors.ofField(context),
-                                      child: Icon(
-                                        Icons.receipt_long_outlined,
-                                        color: AppColors.ofMuted(context),
-                                        size: 22,
-                                      ),
-                                    ),
+                                  )
+                                : ReceiptImage(
+                                    path: receiptPath!,
+                                    width: 44,
+                                    height: 44,
+                                    fit: BoxFit.cover,
+                                    compact: true,
                                   ),
                           ),
                         ),
@@ -406,6 +418,7 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
                           tooltip: 'Remove photo',
                           onPressed: () => setState(() {
                             receiptPath = null;
+                            _pendingReceiptBytes = null;
                             _photoError = null;
                           }),
                         ),
@@ -413,7 +426,7 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  FilledButton(
+                  FilledButton.icon(
                     onPressed: () async {
                       try {
                         final picker = ImagePicker();
@@ -423,10 +436,10 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
                           imageQuality: 80,
                         );
                         if (image == null || !context.mounted) return;
-                        final bytesLen = await image.length();
+                        final bytes = await image.readAsBytes();
                         final err = AppValidators.receiptPhotoFile(
                           image.name,
-                          bytesLen,
+                          bytes.length,
                         );
                         if (!context.mounted) return;
                         if (err != null) {
@@ -435,6 +448,7 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
                           return;
                         }
                         setState(() {
+                          _pendingReceiptBytes = bytes;
                           receiptPath = image.path;
                           _photoError = null;
                         });
@@ -445,15 +459,25 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
                         AppSnackbar.showError(context, msg);
                       }
                     },
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.ofMaroonAccent(context),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.isDark(context)
+                          ? AppColors.burgundy
+                          : Colors.white,
+                      foregroundColor: AppColors.isDark(context)
+                          ? Colors.white
+                          : AppColors.burgundy,
+                      side: AppColors.isDark(context)
+                          ? BorderSide.none
+                          : const BorderSide(
+                              color: AppColors.burgundy,
+                              width: 1.5,
+                            ),
+                    ),
+                    icon: const Icon(Icons.image_outlined, size: 20),
+                    label: Text(
+                      receiptPath == null ? 'Choose receipt' : 'Change receipt',
+                    ),
                   ),
-                  child: Text(
-                    receiptPath == null
-                        ? 'Choose receipt'
-                        : 'Change receipt photo',
-                  ),
-                ),
                 if (_photoError != null) ...[
                   const SizedBox(height: 6),
                   Text(

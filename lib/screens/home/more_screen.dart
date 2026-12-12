@@ -115,7 +115,7 @@ class MoreScreen extends StatelessWidget {
             _MoreRow(
               icon: Icons.archive_outlined,
               title: 'Archives',
-              subtitle: 'View, restore, or remove old records',
+              subtitle: 'View or restore archived records',
               onTap: () => _push(
                 context,
                 const ModuleScreen(module: AppModule.archives),

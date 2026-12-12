@@ -39,6 +39,8 @@ class MaterialItem {
     this.notes = '',
     List<MaterialProduct>? items,
     List<String>? relatedServices,
+    this.voidedAt,
+    this.voidReason = '',
   })  : id = id ?? 'mat_${DateTime.now().millisecondsSinceEpoch}',
         datePurchased = datePurchased ?? DateTime.now(),
         items = items ?? [],
@@ -64,6 +66,10 @@ class MaterialItem {
   String notes;
   List<MaterialProduct> items;
   List<String> relatedServices;
+  DateTime? voidedAt;
+  String voidReason;
+
+  bool get isVoided => voidedAt != null;
 
   double get totalExpense => totalSpend > 0 ? totalSpend : (quantity * price);
 
@@ -83,6 +89,8 @@ class MaterialItem {
       'date_purchased': datePurchased.toIso8601String(),
       'supplier': supplier,
       'receipt_path': receiptPath,
+      'voided_at': voidedAt?.toIso8601String(),
+      'void_reason': voidReason,
       'notes': jsonEncode(payload),
     };
   }
@@ -132,6 +140,10 @@ class MaterialItem {
       notes: parsedNotes,
       items: parsedItems,
       relatedServices: parsedServices,
+      voidedAt: map['voided_at'] != null
+          ? DateTime.tryParse(map['voided_at'].toString())
+          : null,
+      voidReason: map['void_reason']?.toString() ?? '',
     );
   }
 }

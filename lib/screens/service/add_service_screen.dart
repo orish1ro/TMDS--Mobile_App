@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/validators.dart';
 import '../../models/user_profile.dart';
 import '../../services/app_data.dart';
+import '../../widgets/app_action_sheet.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_dropdown_field.dart';
@@ -107,6 +108,10 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
 
             if (!matchesQuery) return false;
 
+            if (_selectedCategoryFilter == 'Inactive') {
+              return !service.active;
+            }
+            if (!service.active) return false;
             if (_selectedCategoryFilter == 'All') return true;
             if (_selectedCategoryFilter == 'Other') {
               return !_categories.sublist(0, 4).contains(service.category);
@@ -153,7 +158,7 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
                         selected: _selectedCategoryFilter,
                         onSelected: (cat) =>
                             setState(() => _selectedCategoryFilter = cat),
-                        items: ['All', ..._categories]
+                        items: ['All', ..._categories, 'Inactive']
                             .map((cat) =>
                                 AppFilterChipItem(value: cat, label: cat))
                             .toList(),
@@ -218,8 +223,8 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
                                     service: service,
                                   )
                                 : null,
-                            onDelete: canEditServices
-                                ? () => _confirmDelete(context, service)
+                            onToggleActive: canEditServices
+                                ? () => _confirmToggleActive(context, service)
                                 : null,
                           );
                         },
@@ -593,33 +598,45 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
     );
   }
 
-  Future<void> _confirmDelete(
+  Future<void> _confirmToggleActive(
     BuildContext context,
     MasterService service,
   ) async {
+    final willActivate = !service.active;
     final confirmed = await showConfirmDialog(
       context: context,
-      title: 'Delete service?',
-      message:
-          'Remove "${service.name}" from master services? This action cannot be undone.',
-      confirmLabel: 'Delete',
-      icon: Icons.delete_outline,
-      isDanger: true,
+      title: willActivate ? 'Reactivate service?' : 'Deactivate service?',
+      message: willActivate
+          ? 'Make "${service.name}" available in the booking service picker again?'
+          : 'Hide "${service.name}" from new bookings? Existing bookings are not affected.',
+      confirmLabel: willActivate ? 'Reactivate' : 'Deactivate',
+      icon: willActivate
+          ? Icons.check_circle_outline
+          : Icons.visibility_off_outlined,
+      isDanger: !willActivate,
     );
     if (!confirmed || !context.mounted) return;
 
     try {
-      final err = await AppData.instance.removeMasterService(service);
+      final err = await AppData.instance.setMasterServiceActive(
+        service,
+        willActivate,
+      );
       if (!context.mounted) return;
       if (err != null) {
         AppSnackbar.showError(context, err);
         return;
       }
-      AppSnackbar.showError(context, '${service.name} deleted.');
+      AppSnackbar.showSuccess(
+        context,
+        willActivate
+            ? '${service.name} reactivated.'
+            : '${service.name} deactivated.',
+      );
     } catch (e) {
       AppSnackbar.showError(
         context,
-        'Error deleting service: ${e.toString()}',
+        'Error updating service: ${e.toString()}',
       );
     }
   }
@@ -654,14 +671,14 @@ class _ServiceCard extends StatelessWidget {
     required this.categoryBg,
     required this.categoryFg,
     required this.onTap,
-    required this.onDelete,
+    required this.onToggleActive,
   });
 
   final MasterService service;
   final Color categoryBg;
   final Color categoryFg;
   final VoidCallback? onTap;
-  final VoidCallback? onDelete;
+  final VoidCallback? onToggleActive;
 
   IconData _categoryIcon(String category) {
     final lower = category.toLowerCase();
@@ -675,28 +692,10 @@ class _ServiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Dismissible(
-      key: ValueKey(service.id),
-      direction: onDelete != null
-          ? DismissDirection.endToStart
-          : DismissDirection.none,
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 20),
-        decoration: BoxDecoration(
-          color: AppColors.danger,
-          borderRadius: BorderRadius.circular(AppRadius.r16),
-        ),
-        child: const Icon(Icons.delete_outline, color: Colors.white),
-      ),
-      confirmDismiss: (_) async {
-        onDelete?.call();
-        return false; // dialog handles the actual deletion
-      },
-      child: AppCard(
-        padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
-        onTap: onTap,
-        child: Row(
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+      onTap: onTap,
+      child: Row(
           children: [
             Container(
               width: 48,
@@ -733,22 +732,30 @@ class _ServiceCard extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: categoryBg,
-                      borderRadius: BorderRadius.circular(AppRadius.r12),
-                    ),
-                    child: Text(
-                      service.category,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: categoryFg,
-                        fontWeight: FontWeight.w600,
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: categoryBg,
+                          borderRadius: BorderRadius.circular(AppRadius.r12),
+                        ),
+                        child: Text(
+                          service.category,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: categoryFg,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
-                    ),
+                      if (!service.active) const StatusBadge('Inactive'),
+                    ],
                   ),
                 ],
               ),
@@ -762,67 +769,54 @@ class _ServiceCard extends StatelessWidget {
               ),
             ),
 
-            // Overflow menu with >=48dp tap area (only when user can edit/delete)
-            if (onTap != null || onDelete != null)
+            // Overflow menu with >=48dp tap area (only when user can edit/deactivate)
+            if (onTap != null || onToggleActive != null)
               ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                child: PopupMenuButton<String>(
-                tooltip: 'Service options',
-                icon: Icon(
-                  Icons.more_vert,
-                  color: AppColors.ofMuted(context),
-                  size: 22,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.r16),
-                ),
-                onSelected: (value) {
-                  if (value == 'edit') {
-                    onTap?.call();
-                  } else if (value == 'delete') {
-                    onDelete?.call();
-                  }
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(
-                    value: 'edit',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.edit_outlined,
-                          size: 18,
-                          color: AppColors.inkWarm,
-                        ),
-                        SizedBox(width: 8),
-                        Text('Edit'),
-                      ],
-                    ),
+                child: IconButton(
+                  tooltip: 'Service options',
+                  icon: Icon(
+                    Icons.more_vert,
+                    color: AppColors.ofMuted(context),
+                    size: 22,
                   ),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.delete_outline,
-                          size: 18,
-                          color: AppColors.danger,
+                  onPressed: () => showAppActionSheet(
+                    context: context,
+                    title: service.name,
+                    subtitle: service.active
+                        ? service.category
+                        : '${service.category} • Inactive',
+                    headerIcon: _categoryIcon(service.category),
+                    actions: [
+                      if (onTap != null)
+                        AppSheetAction(
+                          icon: Icons.edit_outlined,
+                          label: 'Edit service',
+                          description: 'Change name, price, or category',
+                          onTap: onTap!,
                         ),
-                        SizedBox(width: 8),
-                        Text(
-                          'Delete',
-                          style: TextStyle(color: AppColors.danger),
+                      if (onToggleActive != null)
+                        AppSheetAction(
+                          icon: service.active
+                              ? Icons.visibility_off_outlined
+                              : Icons.check_circle_outline,
+                          label: service.active
+                              ? 'Deactivate service'
+                              : 'Reactivate service',
+                          description: service.active
+                              ? 'Hide from new bookings'
+                              : 'Show in booking picker again',
+                          isDanger: service.active,
+                          onTap: onToggleActive!,
                         ),
-                      ],
-                    ),
+                    ],
                   ),
-                ],
-              ),
-            )
+                ),
+              )
             else
               const SizedBox(width: 8),
           ],
         ),
-      ),
     );
   }
 }

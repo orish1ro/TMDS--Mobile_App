@@ -68,7 +68,7 @@ abstract final class HelpContent {
         'Tap the center New (+) button (or New booking on wide screens) to start a 2-step booking.',
         'On Step 1, enter Customer full name, Phone number, vehicle details, and tap Next step (or Save when editing an existing booking).',
         'On Step 2, tap Add service, then tap Add Service in the sheet to pick a service, set its price, assign a worker, and enter any down payment.',
-        'Tap Save booking to store the booking, or tap a booking card\'s More button to View details, Edit booking, or Delete.',
+        'Tap Save booking to store the booking, or tap a booking card\'s More button to View details, Edit booking, or Cancel booking.',
       ],
       tip:
           'Paying at least 50% of the total automatically moves a Pending booking to Working.',
@@ -89,7 +89,7 @@ abstract final class HelpContent {
       steps: [
         'Open Service catalog (Add Service) from the More tab to view your catalog.',
         'Tap Add Service to create a new service with a name, default price, category, and optional description.',
-        'Tap any service card or its menu icon to Edit or Delete it.',
+        'Tap any service card or its menu icon to Edit, Deactivate, or Reactivate it.',
       ],
     ),
     HelpGuideSection(
@@ -101,7 +101,7 @@ abstract final class HelpContent {
         'Tap Cash advance to record an advance (which increases CA Balance), or Record payout to mark unpaid jobs as paid and optionally deduct from CA Balance.',
       ],
       tip:
-          'When all assigned services on a Completed, Paid booking have their commission paid, the booking is archived automatically.',
+          'When a Completed or Released booking has a zero balance and every assigned employee has been paid their commission, the booking is archived automatically.',
     ),
     HelpGuideSection(
       title: 'Material records',
@@ -110,6 +110,7 @@ abstract final class HelpContent {
         'Open Material Records from the side menu and tap Add Material Record.',
         'Enter the Receipt / Record Name, Overall Price, Supplier (Optional), and Products Included.',
         'Tap Choose receipt to attach a photo from your device, then tap Save Material Record.',
+        'Tap More on a material record to Edit or Void record with a reason, or switch to the Voided filter to review voided records.',
       ],
       tip:
           'Receipt photos are stored on the device where they were added and show a placeholder icon on web.',
@@ -120,10 +121,10 @@ abstract final class HelpContent {
       steps: [
         'Switch between Customer & Services, Payments, and Employee Payouts at the top.',
         'Filter by Today, This Week, This Month, or pick a custom date range.',
-        'Tap Restore on an archived booking to return it to active records, or tap the delete icon to permanently remove it.',
+        'Tap Restore on an archived booking to return it to active records.',
       ],
       tip:
-          'Using Delete Archives in Settings permanently removes all archived bookings, while archived employee payouts stay in Employee Payouts.',
+          'Archived bookings and employee payouts stay safely stored in Archives for your records.',
     ),
     HelpGuideSection(
       title: 'Reports',
@@ -138,10 +139,10 @@ abstract final class HelpContent {
     ),
     HelpGuideSection(
       title: 'Profile & Settings',
-      purpose: 'View account info, adjust text size, change your password, delete all archives, or log out.',
+      purpose: 'View account info, adjust text size, change your password, or log out.',
       steps: [
         'Open Profile from the More tab to view admin details or tap Edit profile to update the name, email, and phone shown on the screen while it is open.',
-        'Open Settings from the More tab to choose your Text size (Normal, Large, or Extra large), Change Password (requires your current password), or Delete Archives.',
+        'Open Settings from the More tab to choose your Text size (Normal, Large, or Extra large) or Change Password (requires your current password).',
         'Tap Log out in the More tab, side menu, Profile, or Settings to sign out.',
       ],
       tip:
@@ -187,7 +188,7 @@ abstract final class HelpContent {
       topic: 'Account & login',
       question: 'What happens if I use Forgot password?',
       answer:
-          'Enter your email address and tap Send Reset Link. If the email is registered, a reset link is sent.',
+          'Enter your email address and tap Send reset link. If the request succeeds you will see a confirmation, and if the email is registered a reset link is sent. If it fails, an error explains why.',
     ),
     HelpFaqItem(
       topic: 'Account & login',
@@ -205,7 +206,7 @@ abstract final class HelpContent {
       topic: 'Bookings',
       question: 'When can I mark a vehicle as Released?',
       answer:
-          'A vehicle can be marked Released only when its remaining balance is ₱0. Once Released, it cannot return to Completed or Working.',
+          'A vehicle can be marked Released only when its remaining balance is ₱0. Releasing a vehicle also moves it to Archives. Once Released, it cannot return to Completed or Working.',
     ),
     HelpFaqItem(
       topic: 'Bookings',
@@ -247,13 +248,13 @@ abstract final class HelpContent {
       topic: 'Archives',
       question: 'What happens when I archive a booking from Payments?',
       answer:
-          'If the balance is ₱0 and you confirm, the booking is marked Released and moved to Archives.',
+          'One rule applies everywhere: a booking can be archived when its balance is ₱0 and its status is Completed or Released. From Payments, tap More > Archive booking and confirm.',
     ),
     HelpFaqItem(
       topic: 'Archives',
       question: 'When does a booking archive automatically?',
       answer:
-          'After you record an employee payout, any affected booking that is Completed, Paid, and has all assigned service commissions paid is archived automatically.',
+          'After you record an employee payout, any affected booking that is Completed or Released, has a zero balance, and has all assigned service commissions paid is archived automatically.',
     ),
     HelpFaqItem(
       topic: 'Archives',
@@ -265,13 +266,13 @@ abstract final class HelpContent {
       topic: 'Materials',
       question: 'Why does a material receipt show a placeholder icon on web?',
       answer:
-          'Receipt photos are stored as local device file paths, so the image file is only visible on the device where it was attached.',
+          'Receipt photos are saved on the phone where they were attached, so they are not visible on other devices or on web.',
     ),
     HelpFaqItem(
       topic: 'Reports',
       question: 'Why are my reports empty for a selected date range?',
       answer:
-          'Reports only count bookings whose created or completed date falls inside your selected date range (while Materials Value is not date-filtered). Tap All Time to view all bookings.',
+          'Revenue counts payments whose date falls inside your selected date range, and Materials spend counts records purchased in that range. Tap All Time to see everything.',
     ),
     HelpFaqItem(
       topic: 'Account & login',
@@ -296,7 +297,7 @@ abstract final class HelpContent {
     ),
     HelpStatusEntry(
       status: 'Released',
-      meaning: 'The vehicle was handed over to the customer; requires a zero balance.',
+      meaning: 'The vehicle was handed over to the customer; requires a zero balance. Releasing moves the booking to Archives.',
     ),
     HelpStatusEntry(
       status: 'Paid',

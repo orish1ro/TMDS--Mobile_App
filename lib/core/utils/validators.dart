@@ -327,6 +327,16 @@ abstract final class AppValidators {
     return null;
   }
 
+  static String? requiredText(
+    String? value, {
+    required int maxLength,
+    String label = 'Text',
+  }) {
+    final trimmed = collapseSpaces(value ?? '');
+    if (trimmed.isEmpty) return '$label is required';
+    return optionalText(value, maxLength: maxLength, label: label);
+  }
+
   static String? moneyAmount(
     String? value, {
     String label = 'Amount',

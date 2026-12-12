@@ -25,28 +25,6 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
 
-  // ── Delete all archives ───────────────────────────────
-  Future<void> _confirmDeleteAllArchives() async {
-    final confirmed = await showConfirmDialog(
-      context: context,
-      title: 'Delete all archives?',
-      message:
-          'This will permanently delete ALL archived records. This action cannot be undone.',
-      confirmLabel: 'Delete',
-      icon: Icons.delete_forever,
-      isDanger: true,
-    );
-    if (!confirmed) return;
-
-    final err = await AppData.instance.deleteAllArchives();
-    if (!mounted) return;
-    if (err != null) {
-      AppSnackbar.showError(context, err);
-      return;
-    }
-    AppSnackbar.showError(context, 'All archived records deleted.');
-  }
-
   // ── Logout ──────────────────────────────────────────────
   Future<void> _confirmLogout() async {
     final confirmed = await showConfirmDialog(
@@ -607,39 +585,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   title: const Text('View Archives'),
                   subtitle: const Text(
-                    'Access completed and auto-archived records',
+                    'Access archived bookings and payout records',
                   ),
                   trailing: const Icon(
                     Icons.chevron_right,
                     color: AppColors.mutedWarm,
-                  ),
-                ),
-              if (AppData.instance.canView(AppModuleKey.archives) &&
-                  AppData.instance.canEdit(AppModuleKey.archives))
-                const Divider(
-                  height: 1,
-                  indent: 16,
-                  endIndent: 16,
-                  color: AppColors.border,
-                ),
-              if (AppData.instance.canEdit(AppModuleKey.archives))
-                ListTile(
-                  onTap: _confirmDeleteAllArchives,
-                  leading: const Icon(
-                    Icons.delete_forever,
-                    color: AppColors.danger,
-                  ),
-                  title: const Text(
-                    'Delete Archives',
-                    style: TextStyle(
-                      color: AppColors.danger,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  subtitle: const Text('Permanently remove all archived records'),
-                  trailing: const Icon(
-                    Icons.chevron_right,
-                    color: AppColors.danger,
                   ),
                 ),
             ],

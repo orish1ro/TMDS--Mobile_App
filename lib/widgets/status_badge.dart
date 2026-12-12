@@ -43,6 +43,8 @@ class StatusBadge extends StatelessWidget {
         fg = isDark ? AppColors.darkWarningText : AppColors.warningStrongText;
         break;
       case 'unpaid':
+      case 'cancelled':
+      case 'voided':
         bg = isDark ? AppColors.darkDangerBg : AppColors.dangerBg;
         fg = isDark ? AppColors.darkDangerText : AppColors.dangerText;
         break;

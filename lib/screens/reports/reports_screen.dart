@@ -2,6 +2,7 @@ import 'package:tmds_app/core/utils/currency_format.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/report_math.dart';
 import '../../services/app_data.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_filter_chips.dart';
@@ -140,13 +141,17 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   return checkDates.any((d) => !d.isBefore(start) && !d.isAfter(end));
                 }).toList();
 
-          final revenue = filteredBookings.fold<double>(
-            0,
-            (sum, item) => sum + item.actualAmountPaid,
+          final rangeStart = selectedDateRange?.start;
+          final rangeEnd = selectedDateRange?.end;
+          final revenue = ReportMath.revenue(
+            data.activeBookings,
+            rangeStart,
+            rangeEnd,
           );
-          final materials = data.materials.fold<double>(
-            0,
-            (sum, item) => sum + item.price * item.quantity,
+          final materials = ReportMath.materialSpend(
+            data.materials,
+            rangeStart,
+            rangeEnd,
           );
           final totalServicesCount = filteredBookings.fold<int>(
             0,
@@ -156,9 +161,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
               .where((item) => item.serviceStatus == 'Completed')
               .length;
 
-          // Filter payments in range
-          final filteredPayments = filteredBookings
-              .where((b) => b.actualAmountPaid > 0)
+          // Bookings with at least one payment collected in the range
+          final filteredPayments = data.activeBookings
+              .where(
+                (b) => ReportMath.paymentsInRange(b, rangeStart, rangeEnd) > 0,
+              )
               .toList();
 
           return PageContainer(
@@ -327,16 +334,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ),
               title: Text(
                 selectedDateRange == null
-                    ? 'All-time progress'
+                    ? 'All-time summary'
                     : _formatDateRange(selectedDateRange!),
                 style: theme.textTheme.titleSmall,
               ),
               subtitle: Text(
-                _progressMessage(revenue, totalServicesCount),
+                '${filteredBookings.length} booking${filteredBookings.length == 1 ? '' : 's'}, ₱${revenue.toCurrency()} collected ${selectedDateRange == null ? 'overall' : 'in this range'}',
                 style: theme.textTheme.bodySmall,
-              ),
-              trailing: StatusBadge(
-                _progressLabel(revenue) == 'HIGH' ? 'Active' : 'Partial',
               ),
             ),
           ),
@@ -399,7 +403,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   MoneyText(
-                                    booking.actualAmountPaid,
+                                    ReportMath.paymentsInRange(
+                                      booking,
+                                      rangeStart,
+                                      rangeEnd,
+                                    ),
                                     style: theme.textTheme.titleSmall?.copyWith(
                                       color: AppColors.ofMaroonAccent(context),
                                     ),
@@ -426,10 +434,5 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
-  String _progressLabel(double revenue) => revenue >= 10000 ? 'HIGH' : 'LOW';
-
-  String _progressMessage(double revenue, int services) => revenue >= 10000
-      ? 'Revenue and service activity are strong for this selected range.'
-      : 'Activity is low for this selected date range (indicator: LOW).';
 }
 

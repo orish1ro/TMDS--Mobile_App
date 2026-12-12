@@ -1,7 +1,4 @@
 import 'package:tmds_app/core/utils/currency_format.dart';
-import 'dart:io';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -13,6 +10,7 @@ import '../../models/material.dart';
 import '../../models/service_item.dart';
 import '../../models/user_profile.dart';
 import '../../services/app_data.dart';
+import '../../widgets/app_action_sheet.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_dropdown_field.dart';
@@ -23,6 +21,7 @@ import '../../widgets/form_helpers.dart';
 import '../../widgets/money_text.dart';
 import '../../widgets/page_container.dart';
 import '../../widgets/progress_bar_paid.dart';
+import '../../widgets/receipt_image.dart';
 import '../../widgets/skeleton_card.dart';
 import '../../widgets/status_badge.dart';
 import '../../widgets/tmds_header.dart';
@@ -55,6 +54,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
   String _selectedFilter = 'All';
   String _paymentFilter = 'All';
   String _employeeRoleFilter = 'All roles';
+  String _materialFilter = 'Active';
   String _archiveDateFilter = 'All';
   String _archiveCategoryFilter = 'Customers & Services';
   DateTimeRange? _archiveDateRange;
@@ -166,19 +166,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
   }
 
   Future<void> _archiveCustomerBooking(CustomerBooking booking) async {
-    if (booking.balance > 0) {
-      AppSnackbar.showError(
-        context,
-        'Cannot archive. The payment must be fully paid first.',
-      );
-      return;
-    }
-
-    if (booking.serviceStatus != 'Released') {
-      AppSnackbar.showError(
-        context,
-        'Only released vehicles can be archived. Please release the vehicle first.',
-      );
+    final blocked = AppData.instance.archiveBlockReason(booking);
+    if (blocked != null) {
+      AppSnackbar.showError(context, blocked);
       return;
     }
 
@@ -216,37 +206,96 @@ class _ModuleScreenState extends State<ModuleScreen> {
     }
   }
 
-  Future<void> _confirmDeleteCustomerBooking(CustomerBooking booking) async {
-    final confirmed = await showConfirmDialog(
-      context: context,
-      title: 'Delete booking?',
-      message:
-          'Are you sure you want to permanently delete the booking for ${booking.customerName} (${booking.vehicleDisplay})? This action cannot be undone.',
-      confirmLabel: 'Delete',
-      icon: Icons.warning_amber_rounded,
-      isDanger: true,
-    );
-    if (!confirmed) return;
+  Future<void> _confirmCancelCustomerBooking(CustomerBooking booking) async {
+    if (booking.actualAmountPaid > 0) {
+      final proceed = await showConfirmDialog(
+        context: context,
+        title: 'Booking has recorded payments',
+        message:
+            'This booking already has ₱${booking.actualAmountPaid.toCurrency()} in payments. Cancelling will exclude it from active revenue and counts while keeping all records. Continue?',
+        confirmLabel: 'Continue',
+        icon: Icons.warning_amber_rounded,
+        isDanger: true,
+      );
+      if (!proceed || !mounted) return;
+    }
 
-    final err = await AppData.instance.removeBooking(booking.id);
+    final formKey = GlobalKey<FormState>();
+    final reasonCtrl = TextEditingController();
+    final confirmed = await showAppDialog<bool>(
+      context: context,
+      title: 'Cancel booking',
+      icon: Icons.cancel_outlined,
+      iconColor: AppColors.danger,
+      content: (ctx) => Form(
+        key: formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Enter a short reason for cancelling ${booking.customerName} (${booking.vehicleDisplay}). All records will be kept.',
+              style: Theme.of(ctx).textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextFormField(
+              controller: reasonCtrl,
+              maxLength: 200,
+              maxLines: 2,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Cancellation reason *',
+                hintText: 'e.g. Customer rescheduled or did not arrive',
+              ),
+              validator: (v) => AppValidators.requiredText(
+                v,
+                label: 'Cancellation reason',
+                maxLength: 200,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Keep booking'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+          onPressed: () {
+            if (!formKey.currentState!.validate()) return;
+            Navigator.pop(context, true);
+          },
+          child: const Text('Cancel booking'),
+        ),
+      ],
+    );
+    final reason = reasonCtrl.text.trim();
+    reasonCtrl.dispose();
+    if (confirmed != true || !mounted) return;
+
+    final err = await AppData.instance.cancelBooking(
+      booking.id,
+      reason: reason,
+    );
     if (!mounted) return;
     if (err != null) {
       AppSnackbar.showError(context, err);
       return;
     }
     setState(() {});
-    AppSnackbar.showError(
+    AppSnackbar.showInfo(
       context,
-      'Booking for ${booking.customerName} deleted.',
+      'Booking for ${booking.customerName} cancelled.',
     );
   }
 
   Future<void> _confirmArchiveFromPayment(CustomerBooking booking) async {
-    if (booking.balance > 0) {
-      AppSnackbar.showError(
-        context,
-        'Cannot archive. The payment must be fully paid first.',
-      );
+    final blocked = AppData.instance.archiveBlockReason(booking);
+    if (blocked != null) {
+      AppSnackbar.showError(context, blocked);
       return;
     }
 
@@ -260,15 +309,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
     );
 
     if (confirmed == true) {
-      final prevStatus = booking.serviceStatus;
-      final prevArchived = booking.isArchived;
-      booking.serviceStatus = 'Released';
-      booking.isArchived = true;
-      final err = await AppData.instance.updateBooking(booking);
+      final err = await AppData.instance.archiveBookingAsync(booking.id);
       if (!mounted) return;
       if (err != null) {
-        booking.serviceStatus = prevStatus;
-        booking.isArchived = prevArchived;
         AppSnackbar.showError(context, err);
         return;
       }
@@ -311,78 +354,116 @@ class _ModuleScreenState extends State<ModuleScreen> {
       context: context,
       title: mat.name,
       icon: Icons.inventory_2,
-      content: (ctx) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (mat.receiptPath != null) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.r12),
-              child: GestureDetector(
-                onTap: () => _viewPhoto(mat.receiptPath!),
-                child: Stack(
-                  alignment: Alignment.bottomRight,
-                  children: [
-                    kIsWeb
-                        ? Container(
-                            height: 140,
-                            width: double.infinity,
-                            color: AppColors.neutralBg,
-                            child: Center(
-                              child: Column(
+      content: (ctx) {
+        final dialogWidth = (MediaQuery.sizeOf(ctx).width - 96).clamp(
+          220.0,
+          440.0,
+        );
+        return SizedBox(
+          width: dialogWidth,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (mat.receiptPath != null) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.r12),
+                  child: GestureDetector(
+                    onTap: () => _viewPhoto(mat.receiptPath!),
+                    child: Container(
+                      height: 180,
+                      width: dialogWidth,
+                      decoration: BoxDecoration(
+                        color: AppColors.ofBackground(ctx),
+                        borderRadius: BorderRadius.circular(AppRadius.r12),
+                        border: Border.all(color: AppColors.ofBorder(ctx)),
+                      ),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ReceiptImage(
+                            path: mat.receiptPath!,
+                            width: dialogWidth,
+                            height: 180,
+                            fit: BoxFit.contain,
+                          ),
+                          Positioned(
+                            right: AppSpacing.sm,
+                            bottom: AppSpacing.sm,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                                vertical: AppSpacing.xs,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.inkWarm.withValues(alpha: 0.72),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.r12,
+                                ),
+                              ),
+                              child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   const Icon(
-                                    Icons.receipt_long_outlined,
-                                    size: 36,
-                                    color: AppColors.mutedWarm,
+                                    Icons.zoom_in,
+                                    color: Colors.white,
+                                    size: 14,
                                   ),
-                                  const SizedBox(height: AppSpacing.xs),
+                                  const SizedBox(width: AppSpacing.xs),
                                   Text(
-                                    'Receipt preview unavailable on web',
-                                    style: theme.textTheme.bodySmall,
+                                    'Tap to zoom',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: Colors.white,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
-                          )
-                        : Image.file(
-                            File(mat.receiptPath!),
-                            height: 180,
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                Container(
-                                  height: 120,
-                                  color: AppColors.background,
-                                  child: const Center(
-                                    child: Text('Photo not available'),
-                                  ),
-                                ),
                           ),
-                    Container(
-                      margin: const EdgeInsets.all(AppSpacing.sm),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: AppSpacing.xs,
+                        ],
                       ),
-                      decoration: BoxDecoration(
-                        color: AppColors.inkWarm.withValues(alpha: 0.72),
-                        borderRadius: BorderRadius.circular(AppRadius.r12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+              ],
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColors.ofBackground(ctx),
+                  borderRadius: BorderRadius.circular(AppRadius.r12),
+                  border: Border.all(color: AppColors.ofBorder(ctx)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    Expanded(
+                      child: Column(
                         children: [
-                          const Icon(
-                            Icons.zoom_in,
-                            color: Colors.white,
-                            size: 14,
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
+                          Text('Total items', style: theme.textTheme.labelSmall),
+                          const SizedBox(height: 2),
                           Text(
-                            'Tap to zoom',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: Colors.white,
+                            '${mat.items.isNotEmpty ? mat.items.length : mat.quantity}',
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Text(
+                            'Overall expense',
+                            style: theme.textTheme.labelSmall,
+                          ),
+                          const SizedBox(height: 2),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: MoneyText(
+                              mat.totalExpense,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: AppColors.ofMaroonAccent(ctx),
+                              ),
                             ),
                           ),
                         ],
@@ -391,78 +472,42 @@ class _ModuleScreenState extends State<ModuleScreen> {
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-          ],
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(AppRadius.r12),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                Column(
-                  children: [
-                    Text('Total items', style: theme.textTheme.labelSmall),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${mat.items.isNotEmpty ? mat.items.length : mat.quantity}',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ],
+              if (mat.items.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  'Products breakdown',
+                  style: theme.textTheme.titleSmall,
                 ),
-                Column(
-                  children: [
-                    Text('Overall expense', style: theme.textTheme.labelSmall),
-                    const SizedBox(height: 2),
-                    MoneyText(
-                      mat.totalExpense,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: AppColors.burgundy,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          if (mat.items.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              'Products breakdown',
-              style: theme.textTheme.titleSmall,
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            for (final it in mat.items)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${it.name} × ${it.quantity}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.inkWarm,
+                const SizedBox(height: AppSpacing.xs),
+                for (final it in mat.items)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            it.name,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColors.ofInk(ctx),
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Text(
+                          '× ${it.quantity}',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.ofMuted(ctx),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    MoneyText(
-                      it.subtotal,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.burgundy,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ],
-      ),
+                  ),
+              ],
+            ],
+          ),
+        );
+      },
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
@@ -483,26 +528,71 @@ class _ModuleScreenState extends State<ModuleScreen> {
     );
   }
 
-  Future<void> _confirmDeleteMaterial(AppData data, MaterialItem mat) async {
-    final confirmed = await showConfirmDialog(
+  Future<void> _confirmVoidMaterial(AppData data, MaterialItem mat) async {
+    final formKey = GlobalKey<FormState>();
+    final reasonCtrl = TextEditingController();
+    final confirmed = await showAppDialog<bool>(
       context: context,
-      title: 'Delete material record?',
-      message:
-          'Are you sure you want to delete "${mat.name}"? This action cannot be undone.',
-      confirmLabel: 'Delete',
-      icon: Icons.warning_amber_rounded,
-      isDanger: true,
+      title: 'Void material record?',
+      icon: Icons.block_outlined,
+      iconColor: AppColors.danger,
+      content: (ctx) => Form(
+        key: formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Voiding "${mat.name}" excludes it from expense totals while keeping the record for audit.',
+              style: Theme.of(ctx).textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextFormField(
+              controller: reasonCtrl,
+              maxLength: 200,
+              maxLines: 2,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Void reason *',
+                hintText: 'e.g. Duplicate entry or wrong amount',
+              ),
+              validator: (v) => AppValidators.requiredText(
+                v,
+                label: 'Void reason',
+                maxLength: 200,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+          onPressed: () {
+            if (!formKey.currentState!.validate()) return;
+            Navigator.pop(context, true);
+          },
+          child: const Text('Void record'),
+        ),
+      ],
     );
-    if (!confirmed) return;
+    final reason = reasonCtrl.text.trim();
+    reasonCtrl.dispose();
+    if (confirmed != true || !mounted) return;
 
-    final err = await data.removeMaterial(mat);
+    final err = await data.voidMaterial(mat, reason: reason);
     if (!mounted) return;
     if (err != null) {
       AppSnackbar.showError(context, err);
       return;
     }
     setState(() {});
-    AppSnackbar.showError(context, '"${mat.name}" deleted.');
+    AppSnackbar.showInfo(context, '"${mat.name}" voided.');
   }
 
   void _openAddGenericRecord() async {
@@ -522,59 +612,15 @@ class _ModuleScreenState extends State<ModuleScreen> {
   Future<void> _showCardActionsSheet({
     required String title,
     String? subtitle,
-    required List<({IconData icon, String label, bool isDanger, VoidCallback onTap})>
-    actions,
-  }) {
-    return showAppBottomSheet<void>(
-      context: context,
-      builder: (ctx) {
-        final theme = Theme.of(ctx);
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.md),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(title, style: theme.textTheme.titleLarge),
-                if (subtitle != null && subtitle.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(subtitle, style: theme.textTheme.bodySmall),
-                ],
-                const SizedBox(height: AppSpacing.md),
-                for (final act in actions)
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 64),
-                    child: ListTile(
-                      minTileHeight: 64,
-                      leading: Icon(
-                        act.icon,
-                        color: act.isDanger
-                            ? AppColors.danger
-                            : AppColors.burgundy,
-                      ),
-                      title: Text(
-                        act.label,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: act.isDanger
-                              ? AppColors.danger
-                              : AppColors.inkWarm,
-                        ),
-                      ),
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        act.onTap();
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
+    required IconData headerIcon,
+    required List<AppSheetAction> actions,
+  }) => showAppActionSheet(
+    context: context,
+    title: title,
+    subtitle: subtitle,
+    headerIcon: headerIcon,
+    actions: actions,
+  );
 
   Widget _moreCardButton(VoidCallback onPressed) {
     return OutlinedButton.icon(
@@ -823,35 +869,28 @@ class _ModuleScreenState extends State<ModuleScreen> {
       context: context,
       title: 'Receipt photo',
       icon: Icons.receipt_long_outlined,
-      content: (ctx) => ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.r16),
-        child: kIsWeb
-            ? Container(
-                color: AppColors.neutralBg,
-                padding: const EdgeInsets.all(AppSpacing.xxl),
-                child: const Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.receipt_long_outlined,
-                      size: 48,
-                      color: AppColors.mutedWarm,
-                    ),
-                    SizedBox(height: AppSpacing.sm),
-                    Text('Receipt preview unavailable on web'),
-                  ],
-                ),
-              )
-            : Image.file(
-                File(path),
+      content: (ctx) {
+        final size = MediaQuery.sizeOf(ctx);
+        final w = (size.width - 96).clamp(220.0, 440.0);
+        final h = (size.height * 0.55).clamp(220.0, 440.0);
+        return SizedBox(
+          width: w,
+          height: h,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.r16),
+            child: InteractiveViewer(
+              minScale: 0.8,
+              maxScale: 4.0,
+              child: ReceiptImage(
+                path: path,
+                width: w,
+                height: h,
                 fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  color: AppColors.neutralBg,
-                  padding: const EdgeInsets.all(AppSpacing.xxl),
-                  child: const Text('Unable to load photo file.'),
-                ),
               ),
-      ),
+            ),
+          ),
+        );
+      },
       actions: [
         FilledButton(
           onPressed: () => Navigator.pop(context),
@@ -1051,8 +1090,13 @@ class _ModuleScreenState extends State<ModuleScreen> {
         .length;
     final completedCount =
         sourceList.where((b) => b.serviceStatus == 'Completed').length;
+    final releasedCount =
+        sourceList.where((b) => b.serviceStatus == 'Released').length;
 
-    final items = sourceList.where((booking) {
+    final items = (query.isNotEmpty
+            ? data.bookings.where((b) => !b.isAutoArchived)
+            : sourceList)
+        .where((booking) {
       final matchesSearch =
           booking.customerName.toLowerCase().contains(query) ||
           booking.vehicleDisplay.toLowerCase().contains(query) ||
@@ -1069,6 +1113,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
           booking.serviceStatus == 'In-Progress' ||
           booking.serviceStatus == 'Working',
         'Completed' => booking.serviceStatus == 'Completed',
+        'Released' => booking.serviceStatus == 'Released',
         _ => true,
       };
 
@@ -1156,6 +1201,11 @@ class _ModuleScreenState extends State<ModuleScreen> {
               label: 'Done',
               count: completedCount,
             ),
+            AppFilterChipItem(
+              value: 'Released',
+              label: 'Released',
+              count: releasedCount,
+            ),
           ],
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -1193,9 +1243,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                             booking.serviceStatus == 'In Progress' ||
                             booking.serviceStatus == 'In-Progress');
                     final showArchive =
-                        canEditBookings &&
-                        booking.serviceStatus == 'Completed' &&
-                        booking.paymentStatus == 'Paid';
+                        canEditBookings && data.canArchiveBooking(booking);
 
                     return _buildUnifiedCardShell(
                       context,
@@ -1358,31 +1406,38 @@ class _ModuleScreenState extends State<ModuleScreen> {
                                 ? () => _showCardActionsSheet(
                                     title: booking.customerName,
                                     subtitle: booking.vehicleDisplay,
+                                    headerIcon: Icons.directions_car_outlined,
                                     actions: [
                                       if (showComplete || showArchive)
-                                        (
+                                        AppSheetAction(
                                           icon: Icons.visibility_outlined,
                                           label: 'View details',
-                                          isDanger: false,
+                                          description:
+                                              'See status, services, and payment history',
                                           onTap: () =>
                                               _openServiceDetails(booking),
                                         ),
-                                      (
+                                      AppSheetAction(
                                         icon: Icons.edit_outlined,
                                         label: 'Edit booking',
-                                        isDanger: false,
+                                        description:
+                                            'Update customer, vehicle, or services',
                                         onTap: () =>
                                             _editCustomerBooking(booking),
                                       ),
-                                      (
-                                        icon: Icons.delete_outline,
-                                        label: 'Delete booking',
-                                        isDanger: true,
-                                        onTap: () =>
-                                            _confirmDeleteCustomerBooking(
-                                              booking,
-                                            ),
-                                      ),
+                                      if (!booking.isCancelled &&
+                                          booking.serviceStatus != 'Released')
+                                        AppSheetAction(
+                                          icon: Icons.cancel_outlined,
+                                          label: 'Cancel booking',
+                                          description:
+                                              'Mark cancelled with a reason; keeps all records',
+                                          isDanger: true,
+                                          onTap: () =>
+                                              _confirmCancelCustomerBooking(
+                                                booking,
+                                              ),
+                                        ),
                                     ],
                                   )
                                 : null,
@@ -1669,12 +1724,14 @@ class _ModuleScreenState extends State<ModuleScreen> {
                                 ? () => _showCardActionsSheet(
                                     title: booking.customerName,
                                     subtitle: booking.vehicleDisplay,
+                                    headerIcon: Icons.payments_outlined,
                                     actions: [
                                       if (showRecordPay)
-                                        (
+                                        AppSheetAction(
                                           icon: Icons.receipt_long_outlined,
                                           label: 'View receipt',
-                                          isDanger: false,
+                                          description:
+                                              'Open e-receipt and payment history',
                                           onTap: () => Navigator.push(
                                             context,
                                             MaterialPageRoute(
@@ -1684,10 +1741,11 @@ class _ModuleScreenState extends State<ModuleScreen> {
                                             ),
                                           ),
                                         ),
-                                      (
+                                      AppSheetAction(
                                         icon: Icons.archive_outlined,
                                         label: 'Archive booking',
-                                        isDanger: false,
+                                        description:
+                                            'Move completed, paid booking to Archives',
                                         onTap: () =>
                                             _confirmArchiveFromPayment(booking),
                                       ),
@@ -2008,6 +2066,10 @@ class _ModuleScreenState extends State<ModuleScreen> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
+                            if (!emp.active) ...[
+                              const StatusBadge('Inactive'),
+                              const SizedBox(width: AppSpacing.xs),
+                            ],
                             if (unpaid > 0)
                               Container(
                                 padding: const EdgeInsets.symmetric(
@@ -2164,40 +2226,51 @@ class _ModuleScreenState extends State<ModuleScreen> {
                                               () => _showCardActionsSheet(
                                                 title: emp.name,
                                                 subtitle: emp.role,
+                                                headerIcon: Icons.badge_outlined,
                                                 actions: [
-                                                  (
+                                                  AppSheetAction(
                                                     icon:
                                                         Icons.currency_exchange,
                                                     label: 'Cash advance',
-                                                    isDanger: false,
+                                                    description:
+                                                        'Give an advance before payout',
                                                     onTap: () =>
                                                         _openAddCashAdvanceDialog(
                                                           emp,
                                                         ),
                                                   ),
-                                                  (
+                                                  AppSheetAction(
                                                     icon: Icons.receipt_long,
                                                     label:
                                                         'View records ($historyCount)',
-                                                    isDanger: false,
+                                                    description:
+                                                        'See past payouts and cash advances',
                                                     onTap: () =>
                                                         _openEmployeePaymentHistoryDialog(
                                                           emp,
                                                         ),
                                                   ),
-                                                  (
+                                                  AppSheetAction(
                                                     icon: Icons.edit_outlined,
                                                     label: 'Edit employee',
-                                                    isDanger: false,
+                                                    description:
+                                                        'Update name, role, or phone number',
                                                     onTap: () =>
                                                         _editEmployee(emp),
                                                   ),
-                                                  (
-                                                    icon: Icons.delete_outline,
-                                                    label: 'Delete employee',
-                                                    isDanger: true,
+                                                  AppSheetAction(
+                                                    icon: emp.active
+                                                        ? Icons.person_off_outlined
+                                                        : Icons.person_outline,
+                                                    label: emp.active
+                                                        ? 'Deactivate employee'
+                                                        : 'Reactivate employee',
+                                                    description: emp.active
+                                                        ? 'Hide from new assignments; keep history'
+                                                        : 'Allow new job assignments again',
+                                                    isDanger: emp.active,
                                                     onTap: () =>
-                                                        _confirmDeleteEmployee(
+                                                        _confirmToggleEmployeeActive(
                                                           data,
                                                           emp,
                                                         ),
@@ -3744,58 +3817,56 @@ class _ModuleScreenState extends State<ModuleScreen> {
               );
             },
           ),
-          const SizedBox(width: AppSpacing.xs),
-          IconButton(
-            icon: const Icon(
-              Icons.delete_outline,
-              size: 18,
-              color: AppColors.danger,
-            ),
-            tooltip: 'Delete cash advance record',
-            onPressed: () async {
-              final confirmed = await showConfirmDialog(
-                context: context,
-                title: 'Delete cash advance?',
-                message:
-                    'Are you sure you want to delete this ₱${p.amount.toCurrency()} cash advance record? The CA balance will be adjusted.',
-                confirmLabel: 'Delete',
-                icon: Icons.delete_outline,
-                isDanger: true,
-              );
-              if (!confirmed) return;
-              final err = await data.deleteEmployeePayout(p.id);
-              if (!mounted) return;
-              if (err != null) {
-                AppSnackbar.showError(context, err);
-                return;
-              }
-              setState(() {});
-              AppSnackbar.showError(context, 'Cash advance record deleted.');
-            },
-          ),
         ],
       ),
     );
   }
 
-  Future<void> _confirmDeleteEmployee(AppData data, Employee emp) async {
+  Future<void> _confirmToggleEmployeeActive(AppData data, Employee emp) async {
+    final willActivate = !emp.active;
+    final nameKey = emp.name.trim().toLowerCase();
+    final assignedJobs = data.bookings.fold<int>(
+      0,
+      (sum, b) =>
+          sum +
+          b.services
+              .where((s) => s.assignedEmployee.trim().toLowerCase() == nameKey)
+              .length,
+    );
+    final unpaid = data.getEmployeeUnpaidCommission(emp.name);
+    final advance = emp.cashAdvanceBalance;
+    final notes = <String>[
+      if (assignedJobs > 0)
+        '$assignedJobs assigned job${assignedJobs == 1 ? '' : 's'}',
+      if (unpaid > 0) '₱${unpaid.toCurrency()} unpaid commission',
+      if (advance > 0) '₱${advance.toCurrency()} cash advance balance',
+    ];
     final confirmed = await showConfirmDialog(
       context: context,
-      title: 'Delete employee?',
-      message: 'Are you sure you want to remove ${emp.name}?',
-      confirmLabel: 'Delete',
-      icon: Icons.delete_outline,
-      isDanger: true,
+      title: willActivate ? 'Reactivate employee?' : 'Deactivate employee?',
+      message: willActivate
+          ? 'Make ${emp.name} available for new job assignments again?'
+          : (notes.isNotEmpty
+                ? '${emp.name} has ${notes.join(', ')}. Deactivating hides them from new assignments while keeping all jobs, payouts and history intact.'
+                : 'Deactivate ${emp.name}? They will be hidden from new job assignments while keeping all history.'),
+      confirmLabel: willActivate ? 'Reactivate' : 'Deactivate',
+      icon: willActivate ? Icons.person_outline : Icons.person_off_outlined,
+      isDanger: !willActivate,
     );
     if (!confirmed) return;
-    final err = await data.removeEmployee(emp);
+    final err = await data.setEmployeeActive(emp, willActivate);
     if (!mounted) return;
     if (err != null) {
       AppSnackbar.showError(context, err);
       return;
     }
     setState(() {});
-    AppSnackbar.showError(context, '${emp.name} removed.');
+    AppSnackbar.showSuccess(
+      context,
+      willActivate
+          ? '${emp.name} reactivated.'
+          : '${emp.name} deactivated.',
+    );
   }
 
   Widget _buildJobItem(CustomerBooking booking, ServiceItem service) {
@@ -3940,52 +4011,95 @@ class _ModuleScreenState extends State<ModuleScreen> {
       );
     }
 
-    final totalItems = data.materials.fold<int>(0, (s, m) => s + m.quantity);
+    final activeList = data.activeMaterials;
+    final voidedList = data.materials.where((m) => m.isVoided).toList();
+    final filteredMaterials = _materialFilter == 'Voided'
+        ? voidedList
+        : activeList;
+    final totalItems = activeList.fold<int>(0, (s, m) => s + m.quantity);
     final theme = Theme.of(context);
 
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.pagePad,
-        AppSpacing.sm,
-        AppSpacing.pagePad,
-        100,
-      ),
-      itemCount: data.materials.length + 1,
-      separatorBuilder: (_, index) => const SizedBox(height: AppSpacing.sm),
-      itemBuilder: (context, index) {
-        if (index == 0) {
-          return AppCard(
-            color: AppColors.ofCream(context),
-            borderColor: Colors.transparent,
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.inventory_2_outlined,
-                  color: AppColors.burgundy,
-                  size: 22,
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '$totalItems items in stock',
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      Text(
-                        'Track supplies, purchases, and receipts.',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.pagePad,
+            AppSpacing.sm,
+            AppSpacing.pagePad,
+            AppSpacing.xs,
+          ),
+          child: AppSegmentedFilter<String>(
+            selected: _materialFilter,
+            onSelected: (val) => setState(() => _materialFilter = val),
+            items: [
+              AppFilterChipItem(
+                value: 'Active',
+                label: 'Active',
+                count: activeList.length,
+              ),
+              AppFilterChipItem(
+                value: 'Voided',
+                label: 'Voided',
+                count: voidedList.length,
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: filteredMaterials.isEmpty
+              ? EmptyState(
+                  icon: Icons.inventory_2_outlined,
+                  title: _materialFilter == 'Voided'
+                      ? 'No voided material records'
+                      : 'No active material records',
+                  hint: _materialFilter == 'Voided'
+                      ? 'Voided material records appear here.'
+                      : 'Tap "+ Add material record" to add supplies and receipts.',
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.pagePad,
+                    AppSpacing.sm,
+                    AppSpacing.pagePad,
+                    100,
                   ),
-                ),
-              ],
-            ),
-          );
-        }
+                  itemCount: filteredMaterials.length + 1,
+                  separatorBuilder: (_, index) =>
+                      const SizedBox(height: AppSpacing.sm),
+                  itemBuilder: (context, index) {
+                    if (index == 0) {
+                      return AppCard(
+                        color: AppColors.ofCream(context),
+                        borderColor: Colors.transparent,
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.inventory_2_outlined,
+                              color: AppColors.burgundy,
+                              size: 22,
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${activeList.length} purchase ${activeList.length == 1 ? 'record' : 'records'} • $totalItems ${totalItems == 1 ? 'item' : 'items'}',
+                                    style: theme.textTheme.titleMedium,
+                                  ),
+                                  Text(
+                                    'Track supplies, purchases, and receipts.',
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
 
-        final mat = data.materials[index - 1];
+                    final mat = filteredMaterials[index - 1];
         return AppCard(
           onTap: () => _viewMaterialDetail(mat),
           child: Column(
@@ -3999,34 +4113,13 @@ class _ModuleScreenState extends State<ModuleScreen> {
                       onTap: () => _viewPhoto(mat.receiptPath!),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(AppRadius.r12),
-                        child: kIsWeb
-                            ? Container(
-                                width: 48,
-                                height: 48,
-                                color: AppColors.ofCream(context),
-                                child: Icon(
-                                  Icons.receipt_long_outlined,
-                                  color: AppColors.ofMaroonAccent(context),
-                                ),
-                              )
-                            : Image.file(
-                                File(mat.receiptPath!),
-                                width: 48,
-                                height: 48,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    Container(
-                                      width: 48,
-                                      height: 48,
-                                      color: AppColors.ofCream(context),
-                                      child: Icon(
-                                        Icons.receipt_long_outlined,
-                                        color: AppColors.ofMaroonAccent(
-                                          context,
-                                        ),
-                                      ),
-                                    ),
-                              ),
+                        child: ReceiptImage(
+                          path: mat.receiptPath!,
+                          width: 48,
+                          height: 48,
+                          fit: BoxFit.cover,
+                          compact: true,
+                        ),
                       ),
                     )
                   : Container(
@@ -4052,6 +4145,26 @@ class _ModuleScreenState extends State<ModuleScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall,
                     ),
+                    if (mat.isVoided) ...[
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          const StatusBadge('Voided'),
+                          if (mat.voidReason.isNotEmpty)
+                            Text(
+                              mat.voidReason,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: AppColors.ofMuted(context),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 2),
                     Text(
                       mat.supplier.isNotEmpty
@@ -4062,12 +4175,19 @@ class _ModuleScreenState extends State<ModuleScreen> {
                       style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      '${mat.items.isNotEmpty ? mat.items.length : mat.quantity} items',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.inkWarm,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    Builder(
+                      builder: (context) {
+                        final count = mat.items.isNotEmpty
+                            ? mat.items.length
+                            : mat.quantity;
+                        return Text(
+                          '$count ${count == 1 ? 'item' : 'items'}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.ofInk(context),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 8),
                     Row(
@@ -4076,7 +4196,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                         MoneyText(
                           mat.totalExpense,
                           style: theme.textTheme.titleMedium?.copyWith(
-                            color: AppColors.burgundy,
+                            color: AppColors.ofMaroonAccent(context),
                           ),
                         ),
                         Text(
@@ -4118,20 +4238,25 @@ class _ModuleScreenState extends State<ModuleScreen> {
                               subtitle: mat.supplier.isNotEmpty
                                   ? mat.supplier
                                   : 'Material record',
+                              headerIcon: Icons.inventory_2_outlined,
                               actions: [
-                                (
+                                AppSheetAction(
                                   icon: Icons.edit_outlined,
                                   label: 'Edit material',
-                                  isDanger: false,
+                                  description:
+                                      'Change items, quantities or cost',
                                   onTap: () => _editMaterial(mat),
                                 ),
-                                (
-                                  icon: Icons.delete_outline,
-                                  label: 'Delete material',
-                                  isDanger: true,
-                                  onTap: () =>
-                                      _confirmDeleteMaterial(data, mat),
-                                ),
+                                if (!mat.isVoided)
+                                  AppSheetAction(
+                                    icon: Icons.block_outlined,
+                                    label: 'Void record',
+                                    description:
+                                        'Exclude from totals with a reason',
+                                    isDanger: true,
+                                    onTap: () =>
+                                        _confirmVoidMaterial(data, mat),
+                                  ),
                               ],
                             ),
                           ),
@@ -4145,6 +4270,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
           ),
         );
       },
+    ),
+        ),
+      ],
     );
   }
 
@@ -4694,22 +4822,15 @@ class _ModuleScreenState extends State<ModuleScreen> {
                                         () => _showCardActionsSheet(
                                           title: booking.customerName,
                                           subtitle: booking.vehicleDisplay,
+                                          headerIcon: Icons.archive_outlined,
                                           actions: [
-                                            (
+                                            AppSheetAction(
                                               icon: Icons.visibility_outlined,
                                               label: 'View details',
-                                              isDanger: false,
+                                              description:
+                                                  'See archived booking and payment history',
                                               onTap: () =>
                                                   _openServiceDetails(booking),
-                                            ),
-                                            (
-                                              icon: Icons.delete_outline,
-                                              label: 'Delete permanently',
-                                              isDanger: true,
-                                              onTap: () =>
-                                                  _confirmDeleteCustomerBooking(
-                                                    booking,
-                                                  ),
                                             ),
                                           ],
                                         ),

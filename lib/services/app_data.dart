@@ -21,6 +21,7 @@ class MasterService {
     required this.defaultPrice,
     required this.category,
     this.description = '',
+    this.active = true,
   });
 
   final String id;
@@ -28,6 +29,7 @@ class MasterService {
   final double defaultPrice;
   final String category; // e.g. 'Detailer', 'Painter', 'Technician'
   final String description;
+  bool active;
 
   Map<String, dynamic> toMap() => {
     'id': id,
@@ -35,6 +37,7 @@ class MasterService {
     'default_price': defaultPrice,
     'category': category,
     'description': description,
+    'active': active,
   };
 
   factory MasterService.fromMap(Map<String, dynamic> map) => MasterService(
@@ -43,6 +46,7 @@ class MasterService {
     defaultPrice: (map['default_price'] as num?)?.toDouble() ?? 0.0,
     category: map['category'] ?? '',
     description: map['description'] ?? '',
+    active: map['active'] ?? true,
   );
 }
 
@@ -408,6 +412,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     employees.clear();
     masterServices.clear();
     _safeVehicleOptions.clear();
+    _receiptBytesCache.clear();
     currentProfile = null;
     lastPermissionError = null;
     notifyListeners();
@@ -417,9 +422,9 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   final List<CustomerBooking> bookings = [];
   List<CustomerBooking> get services => bookings;
 
-  // Active bookings (excludes completed services auto-archived after 3 days)
+  // Active bookings (excludes archived and cancelled bookings)
   List<CustomerBooking> get activeBookings =>
-      bookings.where((b) => !b.isAutoArchived).toList();
+      bookings.where((b) => !b.isAutoArchived && !b.isCancelled).toList();
 
   // Archived bookings (completed >= 3 days or explicitly archived)
   List<CustomerBooking> get archivedBookings =>
@@ -428,6 +433,8 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   final List<Customer> customers = [];
   final List<Employee> employees = [];
   final List<MaterialItem> materials = [];
+  List<MaterialItem> get activeMaterials =>
+      materials.where((m) => !m.isVoided).toList();
   final List<Payment> payments = [];
   final List<EmployeePayout> employeePayouts = [];
 
@@ -619,17 +626,24 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     return err;
   }
 
-  Future<String?> removeMasterService(MasterService service) async {
-    if (!_requireEdit(AppModuleKey.services, 'delete services')) {
+  Future<String?> setMasterServiceActive(
+    MasterService service,
+    bool active,
+  ) async {
+    if (!_requireEdit(
+      AppModuleKey.services,
+      active ? 'reactivate services' : 'deactivate services',
+    )) {
       return lastPermissionError;
     }
     final index = masterServices.indexWhere((item) => item.id == service.id);
     if (index == -1) return 'Service not found.';
-    final previous = masterServices.removeAt(index);
+    final prev = masterServices[index].active;
+    masterServices[index].active = active;
     notifyListeners();
-    final err = await _safeSupabaseDelete('master_services', service.id);
+    final err = await _safeSupabaseSyncMasterService(masterServices[index]);
     if (err != null) {
-      masterServices.insert(index.clamp(0, masterServices.length), previous);
+      masterServices[index].active = prev;
       notifyListeners();
     }
     return err;
@@ -932,40 +946,57 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     return err;
   }
 
-  Future<String?> removeBooking(String bookingId) async {
-    if (!_requireAnyEdit(
-      [AppModuleKey.bookings, AppModuleKey.archives],
-      'delete bookings',
-    )) {
+  Future<String?> cancelBooking(
+    String bookingId, {
+    required String reason,
+  }) async {
+    if (!_requireEdit(AppModuleKey.bookings, 'cancel bookings')) {
       return lastPermissionError;
     }
     final bIndex = bookings.indexWhere((b) => b.id == bookingId);
-    final removedBooking = bIndex != -1 ? bookings[bIndex] : null;
-    final removedPayments =
-        payments.where((p) => p.bookingId == bookingId).toList();
-    final removedCustomers =
-        customers.where((c) => c.id == bookingId).toList();
+    if (bIndex == -1) return 'Booking not found.';
+    final booking = bookings[bIndex];
+    if (booking.isCancelled) return 'Booking is already cancelled.';
+    final snapshot = CustomerBooking.fromMap(booking.toMap());
 
-    bookings.removeWhere((b) => b.id == bookingId);
-    payments.removeWhere((p) => p.bookingId == bookingId);
-    customers.removeWhere((c) => c.id == bookingId);
+    booking.serviceStatus = 'Cancelled';
+    booking.cancelReason = reason.trim();
     notifyListeners();
 
-    final err = await _safeSupabaseDelete('bookings', bookingId);
+    final err = await _safeSupabaseSyncBooking(booking);
     if (err != null) {
-      if (removedBooking != null) {
-        bookings.insert(bIndex.clamp(0, bookings.length), removedBooking);
-      }
-      payments.insertAll(0, removedPayments);
-      customers.insertAll(0, removedCustomers);
+      bookings[bIndex] = snapshot;
       notifyListeners();
-      return err;
     }
-    await _safeSupabaseDelete('customers', bookingId);
-    return null;
+    return err;
   }
 
   // --- Archiving & Retention Methods ---
+
+  /// True when [name] is a real employee name (not empty and not the legacy
+  /// placeholder text 'Unassigned' that older bookings may contain).
+  static bool isRealEmployeeName(String? name) {
+    final n = (name ?? '').trim().toLowerCase();
+    return n.isNotEmpty && n != 'unassigned';
+  }
+
+  /// The single archive rule: balance is 0 and the status is Completed or
+  /// Released. Returns the reason it cannot be archived, or null if it can.
+  String? archiveBlockReason(CustomerBooking booking) {
+    if (booking.isArchived) return 'This booking is already archived.';
+    if (booking.balance > 0) {
+      return 'Cannot archive. The payment must be fully paid first.';
+    }
+    final status = booking.serviceStatus;
+    if (status != 'Completed' && status != 'Released') {
+      return 'Only Completed or Released bookings can be archived.';
+    }
+    return null;
+  }
+
+  bool canArchiveBooking(CustomerBooking booking) =>
+      archiveBlockReason(booking) == null;
+
   Future<String?> archiveBookingAsync(String bookingId) async {
     if (!_requireAnyEdit(
       [AppModuleKey.archives, AppModuleKey.payments, AppModuleKey.bookings],
@@ -976,9 +1007,8 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     final bIndex = bookings.indexWhere((b) => b.id == bookingId);
     if (bIndex == -1) return 'Booking not found.';
     final booking = bookings[bIndex];
-    if (booking.serviceStatus != 'Completed' || booking.paymentStatus != 'Paid') {
-      return 'Only completed and fully paid bookings can be archived.';
-    }
+    final blocked = archiveBlockReason(booking);
+    if (blocked != null) return blocked;
     booking.isArchived = true;
     notifyListeners();
     final err = await _safeSupabaseSyncBooking(booking);
@@ -998,7 +1028,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     final bIndex = bookings.indexWhere((b) => b.id == bookingId);
     if (bIndex == -1) return false;
     final booking = bookings[bIndex];
-    if (booking.serviceStatus != 'Completed' || booking.paymentStatus != 'Paid') return false;
+    if (archiveBlockReason(booking) != null) return false;
 
     booking.isArchived = true;
     notifyListeners();
@@ -1006,8 +1036,8 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     return true;
   }
 
-  /// Auto-archives a booking when every assigned-employee service commission is paid,
-  /// the job is Completed, and the customer payment status is Paid.
+  /// Auto-archives a booking when every really-assigned employee's service
+  /// commission is paid and the booking meets the archive rule.
   void autoArchiveForEmployeePaid(String bookingId) {
     if (!_requireAnyEdit(
       [AppModuleKey.employees, AppModuleKey.archives],
@@ -1018,13 +1048,12 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     final bIndex = bookings.indexWhere((b) => b.id == bookingId);
     if (bIndex == -1) return;
     final booking = bookings[bIndex];
-    if (booking.isArchived) return;
+    if (archiveBlockReason(booking) != null) return;
 
-    // Must be Completed + fully Paid by customer
-    if (booking.serviceStatus != 'Completed' || booking.paymentStatus != 'Paid') return;
-
-    // All services with an assigned employee must have commission paid
-    final assignedServices = booking.services.where((s) => s.assignedEmployee.isNotEmpty).toList();
+    // All services with a real assigned employee must have commission paid
+    final assignedServices = booking.services
+        .where((s) => isRealEmployeeName(s.assignedEmployee))
+        .toList();
     if (assignedServices.isEmpty) return;
     if (assignedServices.any((s) => !s.commissionPaid)) return;
 
@@ -1061,28 +1090,6 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     // Archiving is explicit and guarded by archiveBooking.
   }
 
-
-  Future<String?> deleteAllArchives() async {
-    if (!_requireEdit(AppModuleKey.archives, 'delete all archives')) {
-      return lastPermissionError;
-    }
-    final archived = bookings.where((b) => b.isAutoArchived).toList();
-    for (final b in archived) {
-      bookings.remove(b);
-    }
-    notifyListeners();
-    String? firstErr;
-    for (final b in archived) {
-      final err = await _safeSupabaseDelete('bookings', b.id);
-      if (err != null) {
-        firstErr ??= err;
-        bookings.add(b);
-      }
-    }
-    if (firstErr != null) notifyListeners();
-    return firstErr;
-  }
-
   // --- Employees CRUD ---
   Future<String?> addEmployee(Employee employee) async {
     if (!_requireEdit(AppModuleKey.employees, 'add employees')) {
@@ -1106,17 +1113,21 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     return await _safeSupabaseSyncEmployees();
   }
 
-  Future<String?> removeEmployee(Employee employee) async {
-    if (!_requireEdit(AppModuleKey.employees, 'delete employees')) {
+  Future<String?> setEmployeeActive(Employee employee, bool active) async {
+    if (!_requireEdit(
+      AppModuleKey.employees,
+      active ? 'reactivate employees' : 'deactivate employees',
+    )) {
       return lastPermissionError;
     }
     final index = employees.indexOf(employee);
     if (index == -1) return 'Employee not found.';
-    employees.removeAt(index);
+    final prev = employees[index].active;
+    employees[index].active = active;
     notifyListeners();
-    final err = await _safeSupabaseDelete('employees', employee.id);
+    final err = await _safeSupabaseSyncEmployees();
     if (err != null) {
-      employees.insert(index.clamp(0, employees.length), employee);
+      employees[index].active = prev;
       notifyListeners();
     }
     return err;
@@ -1145,17 +1156,113 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     return await _safeSupabaseSyncMaterial(material);
   }
 
-  Future<String?> removeMaterial(MaterialItem material) async {
-    if (!_requireEdit(AppModuleKey.materials, 'delete materials')) {
+  // --- Material Receipt Storage Helpers ---
+  static const String _receiptsBucket = 'receipts';
+  final Map<String, Uint8List> _receiptBytesCache = {};
+
+  static bool isStorageReceiptPath(String? path) =>
+      path != null && path.trim().startsWith('$_receiptsBucket/');
+
+  static String receiptObjectPath(String storagePath) {
+    final trimmed = storagePath.trim();
+    const prefix = '$_receiptsBucket/';
+    return trimmed.startsWith(prefix) ? trimmed.substring(prefix.length) : trimmed;
+  }
+
+  Future<({String? path, String? error})> uploadReceiptPhoto(
+    String recordId,
+    Uint8List bytes,
+  ) async {
+    if (!_requireEdit(AppModuleKey.materials, 'upload receipt photos')) {
+      return (path: null, error: lastPermissionError);
+    }
+    final objectPath =
+        '$recordId/${DateTime.now().millisecondsSinceEpoch}.jpg';
+    try {
+      final client = Supabase.instance.client;
+      await client.storage.from(_receiptsBucket).uploadBinary(
+            objectPath,
+            bytes,
+            fileOptions: const FileOptions(
+              contentType: 'image/jpeg',
+              upsert: true,
+            ),
+          );
+      final storagePath = '$_receiptsBucket/$objectPath';
+      _receiptBytesCache[storagePath] = bytes;
+      return (path: storagePath, error: null);
+    } catch (e) {
+      if (kDebugMode) debugPrint('Supabase upload receipt error: $e');
+      if (e is StorageException) {
+        return (
+          path: null,
+          error: e.message.isNotEmpty
+              ? 'Receipt upload failed: ${e.message}'
+              : 'Receipt upload failed.',
+        );
+      }
+      final err = _supabaseErrorMessage(e);
+      return (
+        path: null,
+        error: err ?? 'Could not upload receipt photo. Check your connection.',
+      );
+    }
+  }
+
+  Future<Uint8List> downloadReceiptBytes(String storagePath) async {
+    final cached = _receiptBytesCache[storagePath];
+    if (cached != null) return cached;
+
+    final objectName = receiptObjectPath(storagePath);
+    try {
+      final client = Supabase.instance.client;
+      final bytes = await client.storage
+          .from(_receiptsBucket)
+          .download(objectName);
+      _receiptBytesCache[storagePath] = bytes;
+      return bytes;
+    } catch (e) {
+      debugPrint('Receipt download failed for "$objectName": $e');
+      if (e is StorageException && e.message.isNotEmpty) {
+        throw Exception(e.message);
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> deleteReceiptPhoto(String? storagePath) async {
+    if (!isStorageReceiptPath(storagePath)) return;
+    final path = storagePath!;
+    _receiptBytesCache.remove(path);
+    try {
+      final client = Supabase.instance.client;
+      await client.storage
+          .from(_receiptsBucket)
+          .remove([receiptObjectPath(path)]);
+    } catch (e) {
+      if (kDebugMode) debugPrint('Supabase delete receipt error: $e');
+    }
+  }
+
+  Future<String?> voidMaterial(
+    MaterialItem material, {
+    required String reason,
+  }) async {
+    if (!_requireEdit(AppModuleKey.materials, 'void material records')) {
       return lastPermissionError;
     }
     final index = materials.indexOf(material);
     if (index == -1) return 'Material record not found.';
-    materials.removeAt(index);
+    if (material.isVoided) return 'Material record is already voided.';
+    final prevVoidedAt = material.voidedAt;
+    final prevReason = material.voidReason;
+    material.voidedAt = DateTime.now();
+    material.voidReason = reason.trim();
     notifyListeners();
-    final err = await _safeSupabaseDelete('materials', material.id);
+    final err = await _safeSupabaseSyncMaterial(material);
     if (err != null) {
-      materials.insert(index.clamp(0, materials.length), material);
+      material.voidedAt = prevVoidedAt;
+      material.voidReason = prevReason;
       notifyListeners();
     }
     return err;
@@ -1214,6 +1321,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   getAllUnpaidEmployeeServices(String employeeName) {
     final results = <({CustomerBooking booking, ServiceItem service})>[];
     for (final booking in bookings) {
+      if (booking.isCancelled) continue;
       for (final srv in booking.services) {
         if (srv.assignedEmployee.toLowerCase() == employeeName.toLowerCase() &&
             !srv.commissionPaid) {
@@ -1227,6 +1335,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   double getEmployeeUnpaidCommission(String employeeName) {
     double total = 0.0;
     for (final booking in bookings) {
+      if (booking.isCancelled) continue;
       for (final srv in booking.services) {
         if (srv.assignedEmployee.toLowerCase() == employeeName.toLowerCase() &&
             !srv.commissionPaid) {
@@ -1385,17 +1494,10 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
     }
 
-    final payErr = await _safeSupabaseSyncPayout(payout);
-    if (payErr != null) {
-      rollbackAll();
-      return payErr;
-    }
-
     if (deductedCA > 0 && empIndex != -1) {
       final empErr = await _safeSupabaseSyncEmployees();
       if (empErr != null) {
         rollbackAll();
-        await _safeSupabaseDelete('employee_payouts', payout.id);
         return empErr;
       }
     }
@@ -1404,12 +1506,23 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       final bErr = await _safeSupabaseSyncBooking(bookings[bIndex]);
       if (bErr != null) {
         rollbackAll();
-        await _safeSupabaseDelete('employee_payouts', payout.id);
         if (deductedCA > 0 && empIndex != -1) {
           await _safeSupabaseSyncEmployees();
         }
         return bErr;
       }
+    }
+
+    final payErr = await _safeSupabaseSyncPayout(payout);
+    if (payErr != null) {
+      rollbackAll();
+      if (deductedCA > 0 && empIndex != -1) {
+        await _safeSupabaseSyncEmployees();
+      }
+      for (final bIndex in bookingSnapshots.keys) {
+        await _safeSupabaseSyncBooking(bookings[bIndex]);
+      }
+      return payErr;
     }
     return null;
   }
@@ -1468,46 +1581,6 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       }
       notifyListeners();
       return payErr;
-    }
-    if (empIndex != -1) {
-      final empErr = await _safeSupabaseSyncEmployees();
-      if (empErr != null) return empErr;
-    }
-    return null;
-  }
-
-  Future<String?> deleteEmployeePayout(String payoutId) async {
-    if (!_requireEdit(AppModuleKey.employees, 'delete payouts')) {
-      return lastPermissionError;
-    }
-    final index = employeePayouts.indexWhere((p) => p.id == payoutId);
-    if (index == -1) return 'Payout not found.';
-    final old = employeePayouts[index];
-    int empIndex = -1;
-    double? prevCABalance;
-    if (old.isAdvance) {
-      empIndex = employees.indexWhere(
-        (e) => e.name.toLowerCase() == old.employeeName.toLowerCase(),
-      );
-      if (empIndex != -1) {
-        prevCABalance = employees[empIndex].cashAdvanceBalance;
-        employees[empIndex].cashAdvanceBalance -= old.amount;
-        if (employees[empIndex].cashAdvanceBalance < 0) {
-          employees[empIndex].cashAdvanceBalance = 0;
-        }
-      }
-    }
-    employeePayouts.removeAt(index);
-    notifyListeners();
-
-    final delErr = await _safeSupabaseDelete('employee_payouts', old.id);
-    if (delErr != null) {
-      employeePayouts.insert(index.clamp(0, employeePayouts.length), old);
-      if (empIndex != -1 && prevCABalance != null) {
-        employees[empIndex].cashAdvanceBalance = prevCABalance;
-      }
-      notifyListeners();
-      return delErr;
     }
     if (empIndex != -1) {
       final empErr = await _safeSupabaseSyncEmployees();
@@ -1823,15 +1896,5 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<String?> _safeSupabaseDelete(String table, String id) async {
-    try {
-      final client = Supabase.instance.client;
-      await client.from(table).delete().eq('id', id);
-      return null;
-    } catch (e) {
-      debugPrint('Supabase delete from $table error: $e');
-      return _supabaseErrorMessage(e);
-    }
-  }
 }
 

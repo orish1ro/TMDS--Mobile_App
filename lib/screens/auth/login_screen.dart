@@ -127,6 +127,7 @@ class _LoginScreenState extends State<LoginScreen> {
       text: emailController.text.trim(),
     );
     bool isResetting = false;
+    String? resetError;
 
     showDialog(
       context: context,
@@ -178,6 +179,27 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     validator: AppValidators.email,
                   ),
+                  if (resetError != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          size: 18,
+                          color: AppColors.danger,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            resetError!,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: AppColors.danger),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -199,11 +221,31 @@ class _LoginScreenState extends State<LoginScreen> {
                         resetEmailController.text,
                       );
 
-                      setModalState(() => isResetting = true);
+                      setModalState(() {
+                        isResetting = true;
+                        resetError = null;
+                      });
                       try {
                         await Supabase.instance.client.auth
                             .resetPasswordForEmail(email);
-                      } catch (_) {}
+                      } on AuthException catch (e) {
+                        if (!ctx.mounted) return;
+                        setModalState(() {
+                          isResetting = false;
+                          resetError = e.message.isNotEmpty
+                              ? 'Could not send the reset link: ${e.message}'
+                              : 'Could not send the reset link. Please try again.';
+                        });
+                        return;
+                      } catch (e) {
+                        if (!ctx.mounted) return;
+                        setModalState(() {
+                          isResetting = false;
+                          resetError =
+                              'Could not send the reset link. Check your internet connection and try again. ($e)';
+                        });
+                        return;
+                      }
 
                       if (!ctx.mounted) return;
                       Navigator.pop(ctx);
@@ -214,8 +256,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         icon: Icons.check_circle,
                         iconColor: AppColors.success,
                         content: (c) => Text(
-                          'If "$email" is registered, a password reset link has been sent. '
-                          'Please check your inbox and spam folder.',
+                          'A password reset link was requested for "$email". '
+                          'If this email is registered, check your inbox and spam folder.',
                           style: Theme.of(c).textTheme.bodyMedium,
                         ),
                         actions: [

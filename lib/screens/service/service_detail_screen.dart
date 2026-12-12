@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/currency_format.dart';
+import '../../core/utils/validators.dart';
 import '../../models/customer_booking.dart';
 import '../../models/user_profile.dart';
 import '../../services/app_data.dart';
@@ -31,11 +33,9 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
 
   Future<void> _changeServiceStatus(String newStatus) async {
     if (newStatus == 'Archived') {
-      if (_booking.serviceStatus != 'Released') {
-        AppSnackbar.showWarning(
-          context,
-          'Only released services can be archived.',
-        );
+      final blocked = AppData.instance.archiveBlockReason(_booking);
+      if (blocked != null) {
+        AppSnackbar.showWarning(context, blocked);
         return;
       }
       final confirmed = await showConfirmDialog(
@@ -83,12 +83,28 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
         AppSnackbar.showError(context, err);
         return;
       }
-      await AppData.instance.archiveBookingAsync(_booking.id);
-
-      if (mounted) {
-        AppSnackbar.showSuccess(context, 'Vehicle released');
-        Navigator.pop(context);
+      final archiveErr = await AppData.instance.archiveBookingAsync(
+        _booking.id,
+      );
+      if (!mounted) return;
+      if (archiveErr != null) {
+        AppSnackbar.showError(
+          context,
+          'Vehicle released, but it could not be moved to Archives: $archiveErr',
+        );
+        return;
       }
+
+      AppSnackbar.showSuccess(context, 'Vehicle released');
+      Navigator.pop(context);
+      return;
+    }
+
+    if (_booking.isCancelled) {
+      AppSnackbar.showError(
+        context,
+        'This booking is cancelled and cannot change status.',
+      );
       return;
     }
 
@@ -123,6 +139,89 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
   }
 
 
+
+  Future<void> _cancelBooking() async {
+    if (_booking.actualAmountPaid > 0) {
+      final proceed = await showConfirmDialog(
+        context: context,
+        title: 'Booking has recorded payments',
+        message:
+            'This booking already has ₱${_booking.actualAmountPaid.toCurrency()} in payments. Cancelling will exclude it from active revenue and counts while keeping all records. Continue?',
+        confirmLabel: 'Continue',
+        icon: Icons.warning_amber_rounded,
+        isDanger: true,
+      );
+      if (!proceed || !mounted) return;
+    }
+
+    final formKey = GlobalKey<FormState>();
+    final reasonCtrl = TextEditingController();
+    final confirmed = await showAppDialog<bool>(
+      context: context,
+      title: 'Cancel booking',
+      icon: Icons.cancel_outlined,
+      iconColor: AppColors.danger,
+      content: (ctx) => Form(
+        key: formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Enter a short reason for cancelling ${_booking.customerName}\'s booking. All records will be kept.',
+              style: Theme.of(ctx).textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextFormField(
+              controller: reasonCtrl,
+              maxLength: 200,
+              maxLines: 2,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Cancellation reason *',
+                hintText: 'e.g. Customer rescheduled or did not arrive',
+              ),
+              validator: (v) => AppValidators.requiredText(
+                v,
+                label: 'Cancellation reason',
+                maxLength: 200,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Keep booking'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+          onPressed: () {
+            if (!formKey.currentState!.validate()) return;
+            Navigator.pop(context, true);
+          },
+          child: const Text('Cancel booking'),
+        ),
+      ],
+    );
+    final reason = reasonCtrl.text.trim();
+    reasonCtrl.dispose();
+    if (confirmed != true || !mounted) return;
+
+    final err = await AppData.instance.cancelBooking(
+      _booking.id,
+      reason: reason,
+    );
+    if (!mounted) return;
+    if (err != null) {
+      AppSnackbar.showError(context, err);
+      return;
+    }
+    AppSnackbar.showInfo(context, 'Booking cancelled.');
+    Navigator.pop(context);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -435,26 +534,43 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
           ),
           const SizedBox(height: 16),
 
-          // Delete Service Button
-          if (canEditBookings) ...[
+          // Cancel Booking Button (replaces deletion)
+          if (_booking.isCancelled && _booking.cancelReason.isNotEmpty) ...[
+            AppCard(
+              color: AppColors.isDark(context)
+                  ? AppColors.darkDangerBg
+                  : AppColors.dangerBg,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.cancel_outlined,
+                    color: AppColors.danger,
+                    size: 20,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      'Cancelled: ${_booking.cancelReason}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.isDark(context)
+                            ? AppColors.darkDangerText
+                            : AppColors.dangerText,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
+          if (canEditBookings &&
+              !_booking.isCancelled &&
+              _booking.serviceStatus != 'Released') ...[
             OutlinedButton.icon(
-              onPressed: () async {
-                final confirmed = await showConfirmDialog(
-                  context: context,
-                  title: 'Delete service record?',
-                  message:
-                      'This will delete the service and all related payment logs.',
-                  confirmLabel: 'Delete',
-                  icon: Icons.delete_outline,
-                  isDanger: true,
-                );
-                if (confirmed && context.mounted) {
-                  AppData.instance.removeBooking(_booking.id);
-                  Navigator.pop(context);
-                }
-              },
-              icon: const Icon(Icons.delete_outline),
-              label: const Text('Delete service record'),
+              onPressed: _cancelBooking,
+              icon: const Icon(Icons.cancel_outlined),
+              label: const Text('Cancel booking'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.danger,
                 side: const BorderSide(color: AppColors.danger),

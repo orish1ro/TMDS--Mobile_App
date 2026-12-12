@@ -192,10 +192,8 @@ void main() {
       expect(data.materials, isEmpty);
       expect(data.lastPermissionError, isNotNull);
 
-      // Archives is None -> unarchive & deleteAllArchives blocked
+      // Archives is None -> unarchive blocked
       data.unarchiveBooking('b_ok');
-      expect(data.lastPermissionError, isNotNull);
-      data.deleteAllArchives();
       expect(data.lastPermissionError, isNotNull);
     });
   });

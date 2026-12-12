@@ -1,6 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tmds_app/core/utils/receipt_pdf.dart';
+import 'package:tmds_app/core/utils/report_math.dart';
 import 'package:tmds_app/models/customer_booking.dart';
 import 'package:tmds_app/models/employee.dart';
+import 'package:tmds_app/models/material.dart';
+import 'package:tmds_app/models/payment_transaction.dart';
 import 'package:tmds_app/models/service_item.dart';
 import 'package:tmds_app/models/user_profile.dart';
 import 'package:tmds_app/services/app_data.dart';
@@ -160,6 +164,268 @@ void main() {
 
       expect(await data.addVehicleModel('BMW', '  X5  M  '), isNull);
       expect(data.modelsForBrand('BMW').contains('X5 M'), isTrue);
+    });
+  });
+
+  group('Archive rule (balance 0 and Completed or Released)', () {
+    CustomerBooking make(String id, String status, double paid) {
+      return CustomerBooking(
+        id: id,
+        customerName: 'Rule Tester',
+        phone: '09171234567',
+        services: [ServiceItem(id: 's_$id', name: 'Wash', price: 1000.0)],
+        actualAmountPaid: paid,
+        serviceStatus: status,
+      );
+    }
+
+    test('Released with zero balance can be archived', () async {
+      final b = make('b_rel', 'Released', 1000.0);
+      await data.addBooking(b);
+      expect(data.canArchiveBooking(b), isTrue);
+      expect(await data.archiveBookingAsync('b_rel'), isNull);
+      expect(b.isArchived, isTrue);
+    });
+
+    test('Completed with zero balance can be archived', () async {
+      final b = make('b_comp', 'Completed', 1000.0);
+      await data.addBooking(b);
+      expect(await data.archiveBookingAsync('b_comp'), isNull);
+      expect(b.isArchived, isTrue);
+    });
+
+    test('Completed with a balance cannot be archived', () async {
+      final b = make('b_bal', 'Completed', 600.0);
+      await data.addBooking(b);
+      expect(data.archiveBlockReason(b), isNotNull);
+      expect(await data.archiveBookingAsync('b_bal'), isNotNull);
+      expect(b.isArchived, isFalse);
+    });
+
+    test('Working with zero balance cannot be archived', () async {
+      final b = make('b_work', 'Working', 1000.0);
+      await data.addBooking(b);
+      expect(await data.archiveBookingAsync('b_work'), isNotNull);
+      expect(b.isArchived, isFalse);
+    });
+  });
+
+  group('Unassigned placeholder', () {
+    test('Empty and legacy Unassigned are not real employee names', () {
+      expect(AppData.isRealEmployeeName(''), isFalse);
+      expect(AppData.isRealEmployeeName('  '), isFalse);
+      expect(AppData.isRealEmployeeName('Unassigned'), isFalse);
+      expect(AppData.isRealEmployeeName('unassigned'), isFalse);
+      expect(AppData.isRealEmployeeName(null), isFalse);
+      expect(AppData.isRealEmployeeName('Juan'), isTrue);
+    });
+  });
+
+  group('Report math', () {
+    final booking = CustomerBooking(
+      id: 'b_rep',
+      customerName: 'Report Tester',
+      phone: '09171234567',
+      services: [ServiceItem(id: 's1', name: 'Wash', price: 500.0)],
+      actualAmountPaid: 300.0,
+      paymentHistory: [
+        PaymentTransaction(
+          id: 't1',
+          amount: 100.0,
+          date: DateTime(2026, 1, 10),
+        ),
+        PaymentTransaction(
+          id: 't2',
+          amount: 200.0,
+          date: DateTime(2026, 2, 10),
+        ),
+      ],
+      createdAt: DateTime(2026, 1, 5),
+    );
+
+    test('Revenue sums only payment entries dated in the range', () {
+      final jan = ReportMath.revenue(
+        [booking],
+        DateTime(2026, 1, 1),
+        DateTime(2026, 1, 31),
+      );
+      expect(jan, 100.0);
+      final feb = ReportMath.revenue(
+        [booking],
+        DateTime(2026, 2, 1),
+        DateTime(2026, 2, 28),
+      );
+      expect(feb, 200.0);
+      expect(ReportMath.revenue([booking], null, null), 300.0);
+    });
+
+    test('Range end date includes payments made later that day', () {
+      final late = CustomerBooking(
+        id: 'b_late',
+        customerName: 'Late Payer',
+        phone: '09171234567',
+        services: [ServiceItem(id: 's1', name: 'Wash', price: 500.0)],
+        actualAmountPaid: 50.0,
+        paymentHistory: [
+          PaymentTransaction(
+            id: 't3',
+            amount: 50.0,
+            date: DateTime(2026, 3, 31, 22, 30),
+          ),
+        ],
+      );
+      expect(
+        ReportMath.revenue([late], DateTime(2026, 3, 1), DateTime(2026, 3, 31)),
+        50.0,
+      );
+    });
+
+    test('Material spend filters by purchase date', () {
+      final janMaterial = MaterialItem(
+        name: 'Wax',
+        quantity: 1,
+        totalSpend: 500.0,
+        datePurchased: DateTime(2026, 1, 5),
+      );
+      final febMaterial = MaterialItem(
+        name: 'Cloth',
+        quantity: 1,
+        totalSpend: 300.0,
+        datePurchased: DateTime(2026, 2, 5),
+      );
+      final all = [janMaterial, febMaterial];
+      expect(
+        ReportMath.materialSpend(all, DateTime(2026, 1, 1), DateTime(2026, 1, 31)),
+        500.0,
+      );
+      expect(ReportMath.materialSpend(all, null, null), 800.0);
+    });
+  });
+
+  group('Receipt storage paths', () {
+    test('Detects Supabase Storage paths vs legacy local paths', () {
+      expect(
+        AppData.isStorageReceiptPath('receipts/mat_123/1700000000000.jpg'),
+        isTrue,
+      );
+      expect(
+        AppData.receiptObjectPath('receipts/mat_123/1700000000000.jpg'),
+        'mat_123/1700000000000.jpg',
+      );
+      expect(
+        AppData.receiptObjectPath('receipts/receipts/mat_123/img.jpg'),
+        'receipts/mat_123/img.jpg',
+      );
+      expect(
+        AppData.isStorageReceiptPath('blob:http://localhost/abc'),
+        isFalse,
+      );
+      expect(
+        AppData.isStorageReceiptPath('/data/user/0/app/cache/img.jpg'),
+        isFalse,
+      );
+      expect(AppData.isStorageReceiptPath(null), isFalse);
+    });
+  });
+
+  group('Receipt PDF & UUID', () {
+    test('Generates valid UUID v4 and non-empty A5 PDF bytes', () async {
+      final uuid = ReceiptPdfBuilder.randomUuidV4();
+      expect(
+        RegExp(
+          r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+        ).hasMatch(uuid),
+        isTrue,
+      );
+
+      final booking = CustomerBooking(
+        id: 'b_pdf',
+        customerName: 'Juan Dela Cruz',
+        phone: '09171234567',
+        brand: 'Toyota',
+        model: 'Fortuner',
+        plateNumber: 'ABC1234',
+        services: [ServiceItem(id: 's1', name: 'Ceramic Coating', price: 8500.0)],
+        actualAmountPaid: 4250.0,
+        paymentHistory: [
+          PaymentTransaction(
+            id: 'p1',
+            amount: 4250.0,
+            date: DateTime(2026, 4, 1),
+            method: 'GCash',
+          ),
+        ],
+      );
+      final bytes = await ReceiptPdfBuilder.buildA5(booking);
+      expect(bytes, isNotEmpty);
+      // PDF files start with %PDF
+      expect(String.fromCharCodes(bytes.take(4)), '%PDF');
+    });
+  });
+
+  group('Non-destructive Cancel, Deactivate & Void', () {
+    test('Cancelling a booking excludes it from activeBookings and keeps data', () async {
+      final b = CustomerBooking(
+        id: 'b_cancel',
+        customerName: 'Cancel Tester',
+        phone: '09171234567',
+        services: [ServiceItem(id: 's1', name: 'Wash', price: 1000.0)],
+        actualAmountPaid: 500.0,
+      );
+      await data.addBooking(b);
+      expect(data.activeBookings.length, 1);
+
+      final err = await data.cancelBooking('b_cancel', reason: 'Customer rescheduled');
+      expect(err, isNull);
+      expect(b.isCancelled, isTrue);
+      expect(b.cancelReason, 'Customer rescheduled');
+      expect(data.activeBookings, isEmpty);
+      expect(data.bookings.length, 1);
+    });
+
+    test('Deactivating and reactivating service & employee toggles active flag', () async {
+      final svc = MasterService(
+        id: 'ms_1',
+        name: 'Wax',
+        defaultPrice: 500,
+        category: 'Car Detailer',
+      );
+      await data.addMasterService(svc);
+      expect(await data.setMasterServiceActive(svc, false), isNull);
+      expect(svc.active, isFalse);
+      expect(await data.setMasterServiceActive(svc, true), isNull);
+      expect(svc.active, isTrue);
+
+      final emp = Employee(
+        id: 'e_1',
+        name: 'Mark',
+        role: 'Detailer',
+        phone: '09171234567',
+      );
+      await data.addEmployee(emp);
+      expect(await data.setEmployeeActive(emp, false), isNull);
+      expect(emp.active, isFalse);
+      expect(await data.setEmployeeActive(emp, true), isNull);
+      expect(emp.active, isTrue);
+    });
+
+    test('Voiding a material excludes it from activeMaterials and ReportMath', () async {
+      final mat = MaterialItem(
+        name: 'Shampoo',
+        quantity: 2,
+        totalSpend: 600.0,
+        datePurchased: DateTime(2026, 4, 1),
+      );
+      await data.addMaterial(mat);
+      expect(data.activeMaterials.length, 1);
+      expect(ReportMath.materialSpend(data.materials, null, null), 600.0);
+
+      final err = await data.voidMaterial(mat, reason: 'Duplicate');
+      expect(err, isNull);
+      expect(mat.isVoided, isTrue);
+      expect(mat.voidReason, 'Duplicate');
+      expect(data.activeMaterials, isEmpty);
+      expect(ReportMath.materialSpend(data.materials, null, null), 0.0);
     });
   });
 }
