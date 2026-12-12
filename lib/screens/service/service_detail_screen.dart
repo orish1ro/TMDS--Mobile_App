@@ -31,6 +31,31 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
     _booking = widget.booking;
   }
 
+  String _formatBookingDate(DateTime dt) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final formatted = '${months[dt.month - 1]} ${dt.day}, ${dt.year}';
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final dateOnly = DateTime(dt.year, dt.month, dt.day);
+    if (dateOnly.isBefore(today)) {
+      return '$formatted (Past date)';
+    }
+    return formatted;
+  }
+
   Future<void> _changeServiceStatus(String newStatus) async {
     if (newStatus == 'Archived') {
       final blocked = AppData.instance.archiveBlockReason(_booking);
@@ -360,6 +385,22 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       Row(children: [StatusBadge(_booking.paymentStatus)]),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Booking Date',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      Text(
+                        _formatBookingDate(_booking.bookingDate),
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ],
                   ),
                 ],

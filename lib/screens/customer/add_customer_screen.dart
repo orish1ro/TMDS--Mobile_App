@@ -55,8 +55,76 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
 
   String? _selectedBrand;
   String? _selectedModel;
+  DateTime _bookingDate = _dateOnly(DateTime.now());
   bool _isSaving = false;
   String? _servicesError;
+
+  static DateTime _dateOnly(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
+
+  static String _formatShortDate(DateTime dt) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${months[dt.month - 1]} ${dt.day}, ${dt.year}';
+  }
+
+  static String _formatFullDate(DateTime dt) {
+    const weekdays = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
+    const months = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    return '${weekdays[dt.weekday - 1]}, ${months[dt.month - 1]} ${dt.day}, ${dt.year}';
+  }
+
+  Future<void> _pickBookingDate() async {
+    final now = DateTime.now();
+    final today = _dateOnly(now);
+    final firstDate = DateTime(2020);
+    final lastDate = DateTime(today.year + 1, today.month, today.day);
+    final initial = _bookingDate.isBefore(firstDate)
+        ? firstDate
+        : (_bookingDate.isAfter(lastDate) ? lastDate : _bookingDate);
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: firstDate,
+      lastDate: lastDate,
+    );
+    if (picked != null && mounted) {
+      setState(() => _bookingDate = _dateOnly(picked));
+    }
+  }
 
   // Step 2: Services Details (Starts empty until admin adds them)
   final List<ServiceItem> _selectedServices = [];
@@ -72,6 +140,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
     AppData.instance.addListener(_onAppDataChanged);
     final b = widget.booking;
     if (b != null) {
+      _bookingDate = _dateOnly(b.bookingDate);
       _nameController.text = b.customerName;
       _phoneController.text = b.phone;
       _addressController.text = b.address;
@@ -108,6 +177,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
 
       _selectedServices.addAll(b.services);
     } else {
+      _bookingDate = _dateOnly(DateTime.now());
       _paymentInputController = TextEditingController(text: '0');
     }
   }
@@ -926,6 +996,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
         existing.plateNumber = cleanPlate;
         existing.color = cleanColor;
         existing.notes = cleanNotes;
+        existing.bookingDate = _bookingDate;
         existing.services = List.from(_selectedServices);
         if (enteredPayment > 0 && existing.actualAmountPaid == 0) {
           existing.recordPayment(
@@ -945,6 +1016,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
           existing.plateNumber = prevSnapshot.plateNumber;
           existing.color = prevSnapshot.color;
           existing.notes = prevSnapshot.notes;
+          existing.bookingDate = prevSnapshot.bookingDate;
           existing.services = prevSnapshot.services;
           existing.actualAmountPaid = prevSnapshot.actualAmountPaid;
           existing.paymentHistory = prevSnapshot.paymentHistory;
@@ -968,6 +1040,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
           plateNumber: cleanPlate,
           color: cleanColor,
           notes: cleanNotes,
+          bookingDate: _bookingDate,
           services: List.from(_selectedServices),
           actualAmountPaid: 0.0,
           serviceStatus: calculatedServiceStatus,
@@ -1477,7 +1550,146 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
               ),
             ),
           ),
+          const SizedBox(height: AppSpacing.lg),
+
+          _buildBookingDateCard(),
           const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBookingDateCard() {
+    final theme = Theme.of(context);
+    final now = DateTime.now();
+    final today = _dateOnly(now);
+    final tomorrow = today.add(const Duration(days: 1));
+    final isToday = _bookingDate == today;
+    final isTomorrow = _bookingDate == tomorrow;
+    final isCustom = !isToday && !isTomorrow;
+    final isPast = _bookingDate.isBefore(today);
+
+    Widget buildChip({
+      required String label,
+      required bool selected,
+      required VoidCallback onTap,
+    }) {
+      return Expanded(
+        child: Material(
+          color: selected ? AppColors.burgundy : AppColors.ofCard(context),
+          borderRadius: BorderRadius.circular(AppRadius.r12),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppRadius.r12),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.r12),
+                border: Border.all(
+                  color: selected
+                      ? AppColors.burgundy
+                      : AppColors.ofBorder(context),
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: selected
+                      ? Colors.white
+                      : AppColors.ofInk(context),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.calendar_today_outlined,
+                size: 18,
+                color: AppColors.ofMaroonAccent(context),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Booking date',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              buildChip(
+                label: 'Today',
+                selected: isToday,
+                onTap: () => setState(() => _bookingDate = today),
+              ),
+              const SizedBox(width: 8),
+              buildChip(
+                label: 'Tomorrow',
+                selected: isTomorrow,
+                onTap: () => setState(() => _bookingDate = tomorrow),
+              ),
+              const SizedBox(width: 8),
+              buildChip(
+                label: isCustom ? _formatShortDate(_bookingDate) : 'Pick date',
+                selected: isCustom,
+                onTap: _pickBookingDate,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                _formatFullDate(_bookingDate),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.ofMuted(context),
+                ),
+              ),
+              if (isPast)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.isDark(context)
+                        ? AppColors.darkWarningBg
+                        : AppColors.warningBg,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: Text(
+                    'Past date',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.isDark(context)
+                          ? AppColors.darkWarningText
+                          : AppColors.warningText,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );

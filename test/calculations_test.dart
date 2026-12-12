@@ -428,4 +428,46 @@ void main() {
       expect(ReportMath.materialSpend(data.materials, null, null), 0.0);
     });
   });
+
+  group('Booking date', () {
+    test('Defaults to createdAt date and falls back when booking_date is null or empty', () {
+      final created = DateTime(2026, 5, 10, 14, 30);
+      final booking = CustomerBooking(
+        id: 'b_date_1',
+        customerName: 'Ana Reyes',
+        phone: '09171234567',
+        createdAt: created,
+      );
+      expect(booking.bookingDate, DateTime(2026, 5, 10));
+
+      final map = booking.toMap();
+      expect(map['booking_date'], '2026-05-10');
+
+      map['booking_date'] = null;
+      final fromNull = CustomerBooking.fromMap(map);
+      expect(fromNull.bookingDate, DateTime(2026, 5, 10));
+
+      map['booking_date'] = '';
+      final fromEmpty = CustomerBooking.fromMap(map);
+      expect(fromEmpty.bookingDate, DateTime(2026, 5, 10));
+    });
+
+    test('Preserves explicit bookingDate separately from createdAt', () {
+      final created = DateTime(2026, 5, 10, 9, 0);
+      final scheduled = DateTime(2026, 6, 20);
+      final booking = CustomerBooking(
+        id: 'b_date_2',
+        customerName: 'Juan Cruz',
+        phone: '09171234567',
+        createdAt: created,
+        bookingDate: scheduled,
+      );
+      final map = booking.toMap();
+      expect(map['booking_date'], '2026-06-20');
+
+      final roundTrip = CustomerBooking.fromMap(map);
+      expect(roundTrip.bookingDate, DateTime(2026, 6, 20));
+      expect(roundTrip.createdAt, created);
+    });
+  });
 }

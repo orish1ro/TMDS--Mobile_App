@@ -1100,6 +1100,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
       final matchesSearch =
           booking.customerName.toLowerCase().contains(query) ||
           booking.vehicleDisplay.toLowerCase().contains(query) ||
+          _formatDateShort(booking.bookingDate).toLowerCase().contains(query) ||
           booking.services.any(
             (service) => service.name.toLowerCase().contains(query),
           );
@@ -1272,7 +1273,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
-                                  _formatDate(booking.createdAt),
+                                  _formatDateShort(booking.bookingDate),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodySmall?.copyWith(

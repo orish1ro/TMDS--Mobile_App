@@ -21,6 +21,7 @@ class CustomerBooking {
     String? paymentStatus,
     List<PaymentTransaction>? paymentHistory,
     DateTime? createdAt,
+    DateTime? bookingDate,
     this.completedAt,
     this.isArchived = false,
     this.cancelReason = '',
@@ -32,6 +33,7 @@ class CustomerBooking {
        services = services ?? [],
        paymentHistory = paymentHistory ?? [],
        createdAt = createdAt ?? DateTime.now(),
+       bookingDate = _dateOnly(bookingDate ?? createdAt ?? DateTime.now()),
        _explicitServiceStatus = serviceStatus,
        _explicitPaymentStatus = paymentStatus {
     if ((serviceStatus == 'Completed') && completedAt == null) {
@@ -55,9 +57,17 @@ class CustomerBooking {
   String? _explicitPaymentStatus;
   List<PaymentTransaction> paymentHistory;
   DateTime createdAt;
+  DateTime bookingDate;
   DateTime? completedAt;
   bool isArchived;
   String cancelReason;
+
+  static DateTime _dateOnly(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
+
+  static String _formatSqlDate(DateTime dt) =>
+      '${dt.year.toString().padLeft(4, '0')}-'
+      '${dt.month.toString().padLeft(2, '0')}-'
+      '${dt.day.toString().padLeft(2, '0')}';
 
   bool get isCancelled => serviceStatus.trim().toLowerCase() == 'cancelled';
 
@@ -228,6 +238,7 @@ class CustomerBooking {
     'service_status': serviceStatus,
     'payment_status': paymentStatus,
     'created_at': createdAt.toIso8601String(),
+    'booking_date': _formatSqlDate(bookingDate),
     'completed_at': completedAt?.toIso8601String(),
     'is_archived': isArchived,
     'cancel_reason': cancelReason,
@@ -251,6 +262,10 @@ class CustomerBooking {
     paymentStatus: map['payment_status'],
     createdAt: map['created_at'] != null
         ? DateTime.tryParse(map['created_at'])
+        : null,
+    bookingDate: map['booking_date'] != null &&
+            map['booking_date'].toString().trim().isNotEmpty
+        ? DateTime.tryParse(map['booking_date'].toString().trim())
         : null,
     completedAt: map['completed_at'] != null
         ? DateTime.tryParse(map['completed_at'])

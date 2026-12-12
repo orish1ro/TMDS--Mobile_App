@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS public.bookings (
     actual_amount_paid NUMERIC DEFAULT 0,
     service_status TEXT DEFAULT 'Pending',
     payment_status TEXT,
+    booking_date DATE,
     cancel_reason TEXT DEFAULT '',
     created_at TIMESTAMPTZ DEFAULT NOW(),
     completed_at TIMESTAMPTZ,
@@ -110,6 +111,7 @@ ALTER TABLE public.employees
     ADD COLUMN IF NOT EXISTS "cashAdvanceBalance" NUMERIC DEFAULT 0;
 ALTER TABLE public.bookings
     ADD COLUMN IF NOT EXISTS payment_status TEXT,
+    ADD COLUMN IF NOT EXISTS booking_date DATE,
     ADD COLUMN IF NOT EXISTS cancel_reason TEXT DEFAULT '',
     ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ,
     ADD COLUMN IF NOT EXISTS is_archived BOOLEAN DEFAULT FALSE,
