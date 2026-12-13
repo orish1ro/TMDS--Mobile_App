@@ -222,67 +222,98 @@ class _ModuleScreenState extends State<ModuleScreen> {
 
     final formKey = GlobalKey<FormState>();
     final reasonCtrl = TextEditingController();
-    final confirmed = await showAppDialog<bool>(
+    var isSaving = false;
+    var submitted = false;
+    String? cancelErr;
+
+    await showAppDialog<bool>(
       context: context,
       title: 'Cancel booking',
       icon: Icons.cancel_outlined,
       iconColor: AppColors.danger,
-      content: (ctx) => Form(
-        key: formKey,
-        autovalidateMode: AutovalidateMode.onUserInteraction,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Enter a short reason for cancelling ${booking.customerName} (${booking.vehicleDisplay}). All records will be kept.',
-              style: Theme.of(ctx).textTheme.bodySmall,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            TextFormField(
-              controller: reasonCtrl,
-              maxLength: 200,
-              maxLines: 2,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Cancellation reason *',
-                hintText: 'e.g. Customer rescheduled or did not arrive',
+      barrierDismissible: false,
+      content: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => Form(
+          key: formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Enter a short reason for cancelling ${booking.customerName} (${booking.vehicleDisplay}). All records will be kept.',
+                style: Theme.of(dialogCtx).textTheme.bodySmall,
               ),
-              validator: (v) => AppValidators.requiredText(
-                v,
-                label: 'Cancellation reason',
+              const SizedBox(height: AppSpacing.md),
+              TextFormField(
+                controller: reasonCtrl,
+                enabled: !isSaving,
                 maxLength: 200,
+                maxLines: 2,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Cancellation reason *',
+                  hintText: 'e.g. Customer rescheduled or did not arrive',
+                ),
+                validator: (v) => AppValidators.requiredText(
+                  v,
+                  label: 'Cancellation reason',
+                  maxLength: 200,
+                ),
               ),
-            ),
-          ],
+              if (isSaving) ...[
+                const SizedBox(height: AppSpacing.sm),
+                const LinearProgressIndicator(),
+              ],
+              const SizedBox(height: AppSpacing.lg),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: isSaving
+                        ? null
+                        : () => Navigator.pop(dialogCtx, false),
+                    child: const Text('Keep booking'),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.danger,
+                    ),
+                    onPressed: isSaving
+                        ? null
+                        : () async {
+                            if (!formKey.currentState!.validate()) return;
+                            setDialogState(() => isSaving = true);
+                            try {
+                              cancelErr = await AppData.instance.cancelBooking(
+                                booking.id,
+                                reason: reasonCtrl.text.trim(),
+                              );
+                              submitted = true;
+                            } catch (e) {
+                              cancelErr = 'Could not cancel booking: $e';
+                              submitted = true;
+                            } finally {
+                              if (dialogCtx.mounted) {
+                                Navigator.pop(dialogCtx, true);
+                              }
+                            }
+                          },
+                    child: Text(isSaving ? 'Cancelling...' : 'Cancel booking'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Keep booking'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-          onPressed: () {
-            if (!formKey.currentState!.validate()) return;
-            Navigator.pop(context, true);
-          },
-          child: const Text('Cancel booking'),
-        ),
-      ],
     );
-    final reason = reasonCtrl.text.trim();
-    reasonCtrl.dispose();
-    if (confirmed != true || !mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => reasonCtrl.dispose());
+    if (!submitted || !mounted) return;
 
-    final err = await AppData.instance.cancelBooking(
-      booking.id,
-      reason: reason,
-    );
-    if (!mounted) return;
-    if (err != null) {
-      AppSnackbar.showError(context, err);
+    if (cancelErr != null) {
+      AppSnackbar.showError(context, cancelErr!);
       return;
     }
     setState(() {});
@@ -1093,7 +1124,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
     final releasedCount =
         sourceList.where((b) => b.serviceStatus == 'Released').length;
 
-    final items = (query.isNotEmpty
+    final items = (query.isNotEmpty || _selectedFilter == 'All'
             ? data.bookings.where((b) => !b.isAutoArchived)
             : sourceList)
         .where((booking) {
@@ -1785,6 +1816,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
       case 'fully paid':
         return isDark ? AppColors.darkSuccessText : AppColors.success;
       case 'unpaid':
+      case 'cancelled':
         return AppColors.danger;
       default:
         return AppColors.ofBorder(context);
@@ -2376,8 +2408,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
     String? selectedJob;
     bool isSaving = false;
 
-    showDialog(
+    showDialog<void>(
       context: context,
+      barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
           return AlertDialog(
@@ -2746,8 +2779,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
     bool isSaving = false;
     String? jobsError;
 
-    showDialog(
+    showDialog<void>(
       context: context,
+      barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
           final curJobsTotal = calculateSelectedTotal();
@@ -3067,51 +3101,55 @@ class _ModuleScreenState extends State<ModuleScreen> {
                           border: Border.all(color: AppColors.border),
                           borderRadius: BorderRadius.circular(AppRadius.r12),
                         ),
-                        child: ListView.builder(
-                          shrinkWrap: true,
-                          itemCount: unpaidJobs.length,
-                          itemBuilder: (context, i) {
-                            final job = unpaidJobs[i];
-                            final key = '${job.booking.id}_${job.service.id}';
-                            final isChecked = selectedJobIds.contains(key);
-                            return CheckboxListTile(
-                              dense: true,
-                              value: isChecked,
-                              title: Text(
-                                job.service.name,
-                                style: Theme.of(ctx).textTheme.titleSmall,
-                              ),
-                              subtitle: Text(
-                                '${job.booking.customerName} • ${job.booking.vehicleDisplay}',
-                                style: Theme.of(ctx).textTheme.labelSmall,
-                              ),
-                              secondary: MoneyText(
-                                job.service.employeeShare,
-                                style: Theme.of(ctx).textTheme.titleSmall
-                                    ?.copyWith(color: AppColors.burgundy),
-                              ),
-                              onChanged: (val) {
-                                setModalState(() {
-                                  if (val == true) {
-                                    selectedJobIds.add(key);
-                                  } else {
-                                    selectedJobIds.remove(key);
-                                  }
-                                  final newTotal = calculateSelectedTotal();
-                                  final newDed =
-                                      emp.cashAdvanceBalance > newTotal
-                                      ? newTotal
-                                      : emp.cashAdvanceBalance;
-                                  final newSug = deductCA
-                                      ? newTotal - newDed
-                                      : newTotal;
-                                  amountGivenController.text = newSug
-                                      .toCurrency();
-                                  jobsError = null;
-                                });
-                              },
-                            );
-                          },
+                        child: SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: unpaidJobs.map((job) {
+                              final key =
+                                  '${job.booking.id}_${job.service.id}';
+                              final isChecked = selectedJobIds.contains(key);
+                              return CheckboxListTile(
+                                dense: true,
+                                value: isChecked,
+                                title: Text(
+                                  job.service.name,
+                                  style: Theme.of(ctx).textTheme.titleSmall,
+                                ),
+                                subtitle: Text(
+                                  '${job.booking.customerName} • ${job.booking.vehicleDisplay}',
+                                  style: Theme.of(ctx).textTheme.labelSmall,
+                                ),
+                                secondary: MoneyText(
+                                  job.service.employeeShare,
+                                  style: Theme.of(ctx).textTheme.titleSmall
+                                      ?.copyWith(color: AppColors.burgundy),
+                                ),
+                                onChanged: isSaving
+                                    ? null
+                                    : (val) {
+                                        setModalState(() {
+                                          if (val == true) {
+                                            selectedJobIds.add(key);
+                                          } else {
+                                            selectedJobIds.remove(key);
+                                          }
+                                          final newTotal =
+                                              calculateSelectedTotal();
+                                          final newDed =
+                                              emp.cashAdvanceBalance > newTotal
+                                              ? newTotal
+                                              : emp.cashAdvanceBalance;
+                                          final newSug = deductCA
+                                              ? newTotal - newDed
+                                              : newTotal;
+                                          amountGivenController.text = newSug
+                                              .toCurrency();
+                                          jobsError = null;
+                                        });
+                                      },
+                              );
+                            }).toList(),
+                          ),
                         ),
                       ),
                       if (jobsError != null) ...[
@@ -3122,6 +3160,10 @@ class _ModuleScreenState extends State<ModuleScreen> {
                             color: AppColors.danger,
                           ),
                         ),
+                      ],
+                      if (isSaving) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        const LinearProgressIndicator(),
                       ],
                     ],
                   ],
@@ -3204,40 +3246,49 @@ class _ModuleScreenState extends State<ModuleScreen> {
                         }
                         setModalState(() => isSaving = true);
 
-                  final coveredJobs = unpaidJobs
-                      .where(
-                        (j) => selectedJobIds.contains(
-                          '${j.booking.id}_${j.service.id}',
-                        ),
-                      )
-                      .toList();
-                  final items = coveredJobs
-                      .map(
-                        (j) => (
-                          bookingId: j.booking.id,
-                          serviceId: j.service.id,
-                          serviceName: '${j.service.name} • ${j.booking.customerName} (${j.booking.vehicleDisplay})',
-                        ),
-                      )
-                      .toList();
+                  String? err;
+                  try {
+                    final coveredJobs = unpaidJobs
+                        .where(
+                          (j) => selectedJobIds.contains(
+                            '${j.booking.id}_${j.service.id}',
+                          ),
+                        )
+                        .toList();
+                    final items = coveredJobs
+                        .map(
+                          (j) => (
+                            bookingId: j.booking.id,
+                            serviceId: j.service.id,
+                            serviceName:
+                                '${j.service.name} • ${j.booking.customerName} (${j.booking.vehicleDisplay})',
+                          ),
+                        )
+                        .toList();
 
-                  final err = await AppData.instance.recordEmployeePayout(
-                    employeeName: emp.name,
-                    amount: manualAmt,
-                    date: paymentDate,
-                    paymentMethod: selectedMethod,
-                    deductedCA: deductCA ? curMaxDeductible : 0.0,
-                    referenceNumber: refController.text.trim(),
-                    notes: noteController.text.trim().isNotEmpty
-                        ? noteController.text.trim()
-                        : (items.isNotEmpty
-                              ? 'Payout for ${items.length} job(s)'
-                              : 'Direct payment to employee'),
-                    paidItems: items,
-                  );
+                    err = await AppData.instance.recordEmployeePayout(
+                      employeeName: emp.name,
+                      amount: manualAmt,
+                      date: paymentDate,
+                      paymentMethod: selectedMethod,
+                      deductedCA: deductCA ? curMaxDeductible : 0.0,
+                      referenceNumber: refController.text.trim(),
+                      notes: noteController.text.trim().isNotEmpty
+                          ? noteController.text.trim()
+                          : (items.isNotEmpty
+                                ? 'Payout for ${items.length} job(s)'
+                                : 'Direct payment to employee'),
+                      paidItems: items,
+                    );
+                  } catch (e) {
+                    err = 'Could not record payout: $e';
+                  } finally {
+                    if (ctx.mounted) {
+                      setModalState(() => isSaving = false);
+                    }
+                  }
                   if (!ctx.mounted) return;
                   if (err != null) {
-                    setModalState(() => isSaving = false);
                     AppSnackbar.showError(ctx, err);
                     return;
                   }
@@ -3250,19 +3301,29 @@ class _ModuleScreenState extends State<ModuleScreen> {
                     'Payout of ₱${manualAmt.toCurrency()} recorded for ${emp.name} on ${_formatDateShort(paymentDate)}.',
                   );
                 },
-                child: const Text('Confirm payout'),
+                child: Text(isSaving ? 'Saving...' : 'Confirm payout'),
               ),
             ],
           );
         },
       ),
-    );
+    ).then((_) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        amtFocus.dispose();
+        refFocus.dispose();
+        noteFocus.dispose();
+        refController.dispose();
+        noteController.dispose();
+        amountGivenController.dispose();
+      });
+    });
   }
 
   // Dedicated dialog to view all cash advances given to an employee
   void _openEmployeePaymentHistoryDialog(Employee emp) {
-    showDialog(
+    showDialog<void>(
       context: context,
+      barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
           final data = AppData.instance;
@@ -3410,8 +3471,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
       text: service.employeeShare.toCurrency(),
     );
 
-    showDialog(
+    showDialog<void>(
       context: context,
+      barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
           return AlertDialog(

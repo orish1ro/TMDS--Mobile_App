@@ -59,6 +59,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   Timer? _realtimeDebounce;
   bool _isRefreshing = false;
   bool _refreshQueued = false;
+  bool _isSavingMultiTable = false;
 
   AppData._() {
     try {
@@ -179,7 +180,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
 
-    if (_isRefreshing) {
+    if (_isRefreshing || _isSavingMultiTable) {
       _refreshQueued = true;
       return;
     }
@@ -860,12 +861,10 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
 
     final booking = bookings[bIndex];
     final normalized = newStatus == 'In-Progress' ? 'In Progress' : newStatus;
-    if (normalized == 'Pending' &&
-        booking.actualAmountPaid >= booking.suggestedDownPayment) {
+    if (normalized == 'Pending' && booking.hasMetHalfDownPayment) {
       return 'A booking paid at least 50% must remain Working or move forward.';
     }
-    if (normalized == 'In Progress' &&
-        booking.actualAmountPaid < booking.suggestedDownPayment) {
+    if (normalized == 'In Progress' && !booking.hasMetHalfDownPayment) {
       return 'Working starts only after at least 50% of the total is paid.';
     }
 
@@ -953,6 +952,10 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     if (!_requireEdit(AppModuleKey.bookings, 'cancel bookings')) {
       return lastPermissionError;
     }
+    final trimmedReason = reason.trim();
+    if (trimmedReason.isEmpty) {
+      return 'Please enter a cancellation reason.';
+    }
     final bIndex = bookings.indexWhere((b) => b.id == bookingId);
     if (bIndex == -1) return 'Booking not found.';
     final booking = bookings[bIndex];
@@ -960,10 +963,12 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     final snapshot = CustomerBooking.fromMap(booking.toMap());
 
     booking.serviceStatus = 'Cancelled';
-    booking.cancelReason = reason.trim();
+    booking.cancelReason = trimmedReason;
     notifyListeners();
 
-    final err = await _safeSupabaseSyncBooking(booking);
+    final err = bookingSyncOverride != null
+        ? await bookingSyncOverride!(booking)
+        : await _safeSupabaseSyncBooking(booking);
     if (err != null) {
       bookings[bIndex] = snapshot;
       notifyListeners();
@@ -1429,12 +1434,22 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     if (!_requireEdit(AppModuleKey.employees, 'record payouts')) {
       return lastPermissionError;
     }
+    if (amount < 0) {
+      return 'Amount given cannot be negative';
+    }
+    if (amount <= 0 && paidItems.isEmpty) {
+      return 'Enter an amount or select at least one job';
+    }
+    if (referenceNumber.trim().length > 40) {
+      return 'Reference must be at most 40 characters';
+    }
+
     final affectedBookingIds = paidItems.map((i) => i.bookingId).toSet();
-    final bookingSnapshots = <int, CustomerBooking>{};
+    final bookingSnapshots = <String, CustomerBooking>{};
     for (final id in affectedBookingIds) {
       final bIndex = bookings.indexWhere((b) => b.id == id);
       if (bIndex != -1) {
-        bookingSnapshots[bIndex] = CustomerBooking.fromMap(
+        bookingSnapshots[id] = CustomerBooking.fromMap(
           bookings[bIndex].toMap(),
         );
       }
@@ -1470,7 +1485,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       amount: amount,
       date: date ?? DateTime.now(),
       paymentMethod: paymentMethod,
-      referenceNumber: referenceNumber,
+      referenceNumber: referenceNumber.trim(),
       notes: notes,
       payoutType: 'Commission Payout',
       paidServiceNames: paidItems.map((e) => e.serviceName).toList(),
@@ -1485,7 +1500,10 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
 
     void rollbackAll() {
       for (final entry in bookingSnapshots.entries) {
-        bookings[entry.key] = entry.value;
+        final idx = bookings.indexWhere((b) => b.id == entry.key);
+        if (idx != -1) {
+          bookings[idx] = entry.value;
+        }
       }
       if (empIndex != -1 && prevCABalance != null) {
         employees[empIndex].cashAdvanceBalance = prevCABalance;
@@ -1494,37 +1512,64 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
     }
 
-    if (deductedCA > 0 && empIndex != -1) {
-      final empErr = await _safeSupabaseSyncEmployees();
-      if (empErr != null) {
-        rollbackAll();
-        return empErr;
-      }
-    }
+    Future<String?> syncEmployees() => employeesSyncOverride != null
+        ? employeesSyncOverride!()
+        : _safeSupabaseSyncEmployees();
 
-    for (final bIndex in bookingSnapshots.keys) {
-      final bErr = await _safeSupabaseSyncBooking(bookings[bIndex]);
-      if (bErr != null) {
+    Future<String?> syncBooking(CustomerBooking booking) =>
+        bookingSyncOverride != null
+            ? bookingSyncOverride!(booking)
+            : _safeSupabaseSyncBooking(booking);
+
+    Future<String?> syncPayout(EmployeePayout p) => payoutSyncOverride != null
+        ? payoutSyncOverride!(p)
+        : _safeSupabaseSyncPayout(p);
+
+    _isSavingMultiTable = true;
+    try {
+      if (deductedCA > 0 && empIndex != -1) {
+        final empErr = await syncEmployees();
+        if (empErr != null) {
+          rollbackAll();
+          return empErr;
+        }
+      }
+
+      for (final bookingId in bookingSnapshots.keys) {
+        final bIdx = bookings.indexWhere((b) => b.id == bookingId);
+        if (bIdx == -1) continue;
+        final bErr = await syncBooking(bookings[bIdx]);
+        if (bErr != null) {
+          rollbackAll();
+          if (deductedCA > 0 && empIndex != -1) {
+            await syncEmployees();
+          }
+          return bErr;
+        }
+      }
+
+      final payErr = await syncPayout(payout);
+      if (payErr != null) {
         rollbackAll();
         if (deductedCA > 0 && empIndex != -1) {
-          await _safeSupabaseSyncEmployees();
+          await syncEmployees();
         }
-        return bErr;
+        for (final bookingId in bookingSnapshots.keys) {
+          final bIdx = bookings.indexWhere((b) => b.id == bookingId);
+          if (bIdx != -1) {
+            await syncBooking(bookings[bIdx]);
+          }
+        }
+        return payErr;
+      }
+      return null;
+    } finally {
+      _isSavingMultiTable = false;
+      if (_refreshQueued) {
+        _refreshQueued = false;
+        unawaited(refreshFromSupabaseSilent());
       }
     }
-
-    final payErr = await _safeSupabaseSyncPayout(payout);
-    if (payErr != null) {
-      rollbackAll();
-      if (deductedCA > 0 && empIndex != -1) {
-        await _safeSupabaseSyncEmployees();
-      }
-      for (final bIndex in bookingSnapshots.keys) {
-        await _safeSupabaseSyncBooking(bookings[bIndex]);
-      }
-      return payErr;
-    }
-    return null;
   }
 
   Future<String?> updateEmployeePayout({
@@ -1665,10 +1710,16 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     return 'Could not save to server. Please check your connection and try again.';
   }
 
+  @visibleForTesting
+  Future<String?> Function(CustomerBooking booking)? bookingSyncOverride;
+
   Future<String?> _safeSupabaseSyncBooking(CustomerBooking booking) async {
     try {
       final client = Supabase.instance.client;
-      await client.from('bookings').upsert(booking.toMap());
+      await client
+          .from('bookings')
+          .upsert(booking.toMap())
+          .timeout(const Duration(seconds: 15));
       return null;
     } catch (e) {
       debugPrint('Supabase sync booking error: $e');
@@ -1709,10 +1760,19 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  @visibleForTesting
+  Future<String?> Function(EmployeePayout payout)? payoutSyncOverride;
+
+  @visibleForTesting
+  Future<String?> Function()? employeesSyncOverride;
+
   Future<String?> _safeSupabaseSyncPayout(EmployeePayout payout) async {
     try {
       final client = Supabase.instance.client;
-      await client.from('employee_payouts').upsert(payout.toMap());
+      await client
+          .from('employee_payouts')
+          .upsert(payout.toMap())
+          .timeout(const Duration(seconds: 15));
       return null;
     } catch (e) {
       debugPrint('Supabase sync payout error: $e');
@@ -1726,7 +1786,8 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       if (employees.isNotEmpty) {
         await client
             .from('employees')
-            .upsert(employees.map((e) => e.toMap()).toList());
+            .upsert(employees.map((e) => e.toMap()).toList())
+            .timeout(const Duration(seconds: 15));
       }
       return null;
     } catch (e) {

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tmds_app/core/utils/receipt_pdf.dart';
 import 'package:tmds_app/core/utils/report_math.dart';
+import 'package:tmds_app/core/utils/validators.dart';
 import 'package:tmds_app/models/customer_booking.dart';
 import 'package:tmds_app/models/employee.dart';
 import 'package:tmds_app/models/material.dart';
@@ -383,6 +384,46 @@ void main() {
       expect(data.bookings.length, 1);
     });
 
+    test('Cancelling a booking rejects empty reason', () async {
+      final b = CustomerBooking(
+        id: 'b_cancel_empty',
+        customerName: 'Empty Reason',
+        phone: '09171234567',
+        services: [ServiceItem(id: 's1', name: 'Wash', price: 500.0)],
+      );
+      await data.addBooking(b);
+
+      final err = await data.cancelBooking('b_cancel_empty', reason: '   ');
+      expect(err, isNotNull);
+      expect(b.isCancelled, isFalse);
+      expect(b.cancelReason, isEmpty);
+      expect(data.activeBookings.length, 1);
+    });
+
+    test('Cancelling a booking rolls back when DB sync fails', () async {
+      final b = CustomerBooking(
+        id: 'b_cancel_err',
+        customerName: 'Rollback Tester',
+        phone: '09171234567',
+        services: [ServiceItem(id: 's1', name: 'Wash', price: 500.0)],
+        serviceStatus: 'Pending',
+      );
+      await data.addBooking(b);
+
+      data.bookingSyncOverride = (_) async => 'Simulated network timeout';
+      try {
+        final err = await data.cancelBooking('b_cancel_err', reason: 'No show');
+        expect(err, 'Simulated network timeout');
+        final stored = data.bookings.firstWhere((x) => x.id == 'b_cancel_err');
+        expect(stored.isCancelled, isFalse);
+        expect(stored.serviceStatus, 'Pending');
+        expect(stored.cancelReason, isEmpty);
+        expect(data.activeBookings.length, 1);
+      } finally {
+        data.bookingSyncOverride = null;
+      }
+    });
+
     test('Deactivating and reactivating service & employee toggles active flag', () async {
       final svc = MasterService(
         id: 'ms_1',
@@ -468,6 +509,243 @@ void main() {
       final roundTrip = CustomerBooking.fromMap(map);
       expect(roundTrip.bookingDate, DateTime(2026, 6, 20));
       expect(roundTrip.createdAt, created);
+    });
+  });
+
+  group('Payout validation, unpaid commission & rollback (DF-004..006)', () {
+    test('Payout success sets commissionPaid and drops unpaid total by exact paid commissions', () async {
+      final emp = Employee(
+        id: 'e_marco',
+        name: 'Marco Reyes',
+        role: 'Car Detailer',
+        phone: '09171234567',
+      );
+      await data.addEmployee(emp);
+
+      final booking = CustomerBooking(
+        id: 'b_marco_1',
+        customerName: 'Client One',
+        phone: '09171234567',
+        serviceStatus: 'Completed',
+        services: [
+          ServiceItem(
+            id: 'srv_a',
+            name: 'Job A',
+            price: 1000.0,
+            assignedEmployee: 'Marco Reyes',
+            commissionPaid: true,
+          ),
+          ServiceItem(
+            id: 'srv_b',
+            name: 'Job B',
+            price: 1250.0,
+            assignedEmployee: 'Marco Reyes',
+            commissionPaid: false,
+          ),
+        ],
+      );
+      await data.addBooking(booking);
+
+      // Only Job B (40% of 1250 = 500) is unpaid & selectable
+      final unpaidBefore = data.getAllUnpaidEmployeeServices('Marco Reyes');
+      expect(unpaidBefore.length, 1);
+      expect(unpaidBefore.first.service.id, 'srv_b');
+      expect(data.getEmployeeUnpaidCommission('Marco Reyes'), 500.0);
+
+      final err = await data.recordEmployeePayout(
+        employeeName: 'Marco Reyes',
+        amount: 500.0,
+        paymentMethod: 'Cash',
+        paidItems: [
+          (bookingId: 'b_marco_1', serviceId: 'srv_b', serviceName: 'Job B'),
+        ],
+      );
+      expect(err, isNull);
+      expect(booking.services[0].commissionPaid, isTrue);
+      expect(booking.services[1].commissionPaid, isTrue);
+      expect(data.getEmployeeUnpaidCommission('Marco Reyes'), 0.0);
+      expect(data.getAllUnpaidEmployeeServices('Marco Reyes'), isEmpty);
+      expect(data.employeePayouts.length, 1);
+    });
+
+    test('Payout failure rolls back commissionPaid, CA balance and payout history', () async {
+      final emp = Employee(
+        id: 'e_rb',
+        name: 'Marco Reyes',
+        role: 'Car Detailer',
+        phone: '09171234567',
+        cashAdvanceBalance: 200.0,
+      );
+      await data.addEmployee(emp);
+
+      final booking = CustomerBooking(
+        id: 'b_rb_1',
+        customerName: 'Client RB',
+        phone: '09171234567',
+        serviceStatus: 'Completed',
+        services: [
+          ServiceItem(
+            id: 'srv_rb',
+            name: 'Detailing',
+            price: 1000.0,
+            assignedEmployee: 'Marco Reyes',
+          ),
+        ],
+      );
+      await data.addBooking(booking);
+
+      data.payoutSyncOverride = (_) async => 'Simulated payout DB error';
+      try {
+        final err = await data.recordEmployeePayout(
+          employeeName: 'Marco Reyes',
+          amount: 200.0,
+          paymentMethod: 'Cash',
+          deductedCA: 200.0,
+          paidItems: [
+            (bookingId: 'b_rb_1', serviceId: 'srv_rb', serviceName: 'Detailing'),
+          ],
+        );
+        expect(err, 'Simulated payout DB error');
+        final stored = data.bookings.firstWhere((x) => x.id == 'b_rb_1');
+        expect(stored.services.first.commissionPaid, isFalse);
+        expect(emp.cashAdvanceBalance, 200.0);
+        expect(data.employeePayouts, isEmpty);
+        expect(data.getEmployeeUnpaidCommission('Marco Reyes'), 400.0);
+      } finally {
+        data.payoutSyncOverride = null;
+      }
+    });
+
+    test('Payout rejects amount 0 with no jobs, negative amounts, and accepts 0.01', () async {
+      expect(
+        AppValidators.payoutAmount('0', selectedJobsCount: 0),
+        'Enter an amount or select at least one job',
+      );
+      expect(AppValidators.payoutAmount('-10', selectedJobsCount: 1), isNotNull);
+      expect(AppValidators.payoutAmount('abc', selectedJobsCount: 1), isNotNull);
+      expect(AppValidators.payoutAmount('0.01', selectedJobsCount: 0), isNull);
+      expect(
+        AppValidators.payoutReference('A' * 41),
+        'Reference must be at most 40 characters',
+      );
+
+      final errZero = await data.recordEmployeePayout(
+        employeeName: 'Marco Reyes',
+        amount: 0.0,
+        paymentMethod: 'Cash',
+        paidItems: const [],
+      );
+      expect(errZero, 'Enter an amount or select at least one job');
+      expect(data.employeePayouts, isEmpty);
+
+      final errNeg = await data.recordEmployeePayout(
+        employeeName: 'Marco Reyes',
+        amount: -50.0,
+        paymentMethod: 'Cash',
+        paidItems: const [],
+      );
+      expect(errNeg, 'Amount given cannot be negative');
+      expect(data.employeePayouts, isEmpty);
+    });
+  });
+
+  group('50% payment threshold & active counts (DF-002, DF-003)', () {
+    test('499/1000 stays Pending and 500/1000 becomes Working', () {
+      final under = CustomerBooking(
+        id: 'b_499',
+        customerName: 'Under Half',
+        phone: '09171234567',
+        services: [ServiceItem(id: 's1', name: 'Detail', price: 1000.0)],
+        serviceStatus: 'Pending',
+      );
+      under.recordPayment(499.0);
+      expect(under.serviceStatus, 'Pending');
+
+      final exact = CustomerBooking(
+        id: 'b_500',
+        customerName: 'Exact Half',
+        phone: '09171234567',
+        services: [ServiceItem(id: 's2', name: 'Detail', price: 1000.0)],
+        serviceStatus: 'Pending',
+      );
+      exact.recordPayment(500.0);
+      expect(exact.serviceStatus, 'In Progress');
+
+      // Decimal total boundary (2333.33 -> 1166.66 < 50%, 1166.67 >= 50%)
+      expect(
+        CustomerBooking.isHalfPaidCents(paid: 1166.66, total: 2333.33),
+        isFalse,
+      );
+      expect(
+        CustomerBooking.isHalfPaidCents(paid: 1166.67, total: 2333.33),
+        isTrue,
+      );
+      // Zero total stays Pending
+      expect(CustomerBooking.isHalfPaidCents(paid: 0.0, total: 0.0), isFalse);
+    });
+
+    test('Two payments 300 + 200 cross 50% and move Pending to Working once; Working/Completed/Cancelled are never moved back', () async {
+      final b = CustomerBooking(
+        id: 'b_split_half',
+        customerName: 'Split Client',
+        phone: '09171234567',
+        services: [ServiceItem(id: 's1', name: 'Detail', price: 1000.0)],
+        serviceStatus: 'Pending',
+      );
+      await data.addBooking(b);
+
+      await data.recordAdditionalPaymentAsync(
+        bookingId: 'b_split_half',
+        paymentAmount: 300.0,
+      );
+      expect(b.serviceStatus, 'Pending');
+
+      await data.recordAdditionalPaymentAsync(
+        bookingId: 'b_split_half',
+        paymentAmount: 200.0,
+      );
+      expect(b.serviceStatus, 'In Progress');
+
+      // Already Working with < 50% (e.g. manually set) is never moved back to Pending
+      final manualWorking = CustomerBooking(
+        id: 'b_manual_work',
+        customerName: 'Manual Working',
+        phone: '09171234567',
+        services: [ServiceItem(id: 's2', name: 'Detail', price: 1000.0)],
+        actualAmountPaid: 100.0,
+        serviceStatus: 'In Progress',
+      );
+      expect(manualWorking.serviceStatus, 'In Progress');
+    });
+
+    test('Cancelled booking is excluded from active counts and balance due', () async {
+      final active = CustomerBooking(
+        id: 'b_act',
+        customerName: 'Active Client',
+        phone: '09171234567',
+        services: [ServiceItem(id: 's1', name: 'Wash', price: 1000.0)],
+        serviceStatus: 'Pending',
+      );
+      final toCancel = CustomerBooking(
+        id: 'b_can',
+        customerName: 'Cancelled Client',
+        phone: '09171234567',
+        services: [ServiceItem(id: 's2', name: 'Detail', price: 2000.0)],
+        serviceStatus: 'Pending',
+      );
+      await data.addBooking(active);
+      await data.addBooking(toCancel);
+      expect(data.activeBookings.length, 2);
+
+      final err = await data.cancelBooking('b_can', reason: 'No show');
+      expect(err, isNull);
+      expect(data.activeBookings.length, 1);
+      expect(data.activeBookings.first.id, 'b_act');
+      final activeBalanceDue = data.activeBookings.fold<double>(
+        0.0,
+        (sum, b) => sum + b.balance,
+      );
+      expect(activeBalanceDue, 1000.0);
     });
   });
 }

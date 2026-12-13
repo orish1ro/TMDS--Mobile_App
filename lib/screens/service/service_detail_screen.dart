@@ -181,67 +181,98 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
 
     final formKey = GlobalKey<FormState>();
     final reasonCtrl = TextEditingController();
-    final confirmed = await showAppDialog<bool>(
+    var isSaving = false;
+    var submitted = false;
+    String? cancelErr;
+
+    await showAppDialog<bool>(
       context: context,
       title: 'Cancel booking',
       icon: Icons.cancel_outlined,
       iconColor: AppColors.danger,
-      content: (ctx) => Form(
-        key: formKey,
-        autovalidateMode: AutovalidateMode.onUserInteraction,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Enter a short reason for cancelling ${_booking.customerName}\'s booking. All records will be kept.',
-              style: Theme.of(ctx).textTheme.bodySmall,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            TextFormField(
-              controller: reasonCtrl,
-              maxLength: 200,
-              maxLines: 2,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Cancellation reason *',
-                hintText: 'e.g. Customer rescheduled or did not arrive',
+      barrierDismissible: false,
+      content: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => Form(
+          key: formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Enter a short reason for cancelling ${_booking.customerName}\'s booking. All records will be kept.',
+                style: Theme.of(dialogCtx).textTheme.bodySmall,
               ),
-              validator: (v) => AppValidators.requiredText(
-                v,
-                label: 'Cancellation reason',
+              const SizedBox(height: AppSpacing.md),
+              TextFormField(
+                controller: reasonCtrl,
+                enabled: !isSaving,
                 maxLength: 200,
+                maxLines: 2,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Cancellation reason *',
+                  hintText: 'e.g. Customer rescheduled or did not arrive',
+                ),
+                validator: (v) => AppValidators.requiredText(
+                  v,
+                  label: 'Cancellation reason',
+                  maxLength: 200,
+                ),
               ),
-            ),
-          ],
+              if (isSaving) ...[
+                const SizedBox(height: AppSpacing.sm),
+                const LinearProgressIndicator(),
+              ],
+              const SizedBox(height: AppSpacing.lg),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: isSaving
+                        ? null
+                        : () => Navigator.pop(dialogCtx, false),
+                    child: const Text('Keep booking'),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.danger,
+                    ),
+                    onPressed: isSaving
+                        ? null
+                        : () async {
+                            if (!formKey.currentState!.validate()) return;
+                            setDialogState(() => isSaving = true);
+                            try {
+                              cancelErr = await AppData.instance.cancelBooking(
+                                _booking.id,
+                                reason: reasonCtrl.text.trim(),
+                              );
+                              submitted = true;
+                            } catch (e) {
+                              cancelErr = 'Could not cancel booking: $e';
+                              submitted = true;
+                            } finally {
+                              if (dialogCtx.mounted) {
+                                Navigator.pop(dialogCtx, true);
+                              }
+                            }
+                          },
+                    child: Text(isSaving ? 'Cancelling...' : 'Cancel booking'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Keep booking'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-          onPressed: () {
-            if (!formKey.currentState!.validate()) return;
-            Navigator.pop(context, true);
-          },
-          child: const Text('Cancel booking'),
-        ),
-      ],
     );
-    final reason = reasonCtrl.text.trim();
-    reasonCtrl.dispose();
-    if (confirmed != true || !mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => reasonCtrl.dispose());
+    if (!submitted || !mounted) return;
 
-    final err = await AppData.instance.cancelBooking(
-      _booking.id,
-      reason: reason,
-    );
-    if (!mounted) return;
-    if (err != null) {
-      AppSnackbar.showError(context, err);
+    if (cancelErr != null) {
+      AppSnackbar.showError(context, cancelErr!);
       return;
     }
     AppSnackbar.showInfo(context, 'Booking cancelled.');
@@ -341,7 +372,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                       Row(
                         children: [
                           StatusBadge(_booking.serviceStatus),
-                          if (canEditBookings)
+                          if (canEditBookings && !_booking.isCancelled)
                             PopupMenuButton<String>(
                               icon: const Icon(
                                 Icons.arrow_drop_down,

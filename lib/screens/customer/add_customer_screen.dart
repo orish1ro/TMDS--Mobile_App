@@ -303,7 +303,12 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
   }
 
   String get calculatedServiceStatus {
-    if (enteredPayment < suggestedDownPayment) return 'Pending';
+    if (!CustomerBooking.isHalfPaidCents(
+      paid: enteredPayment,
+      total: totalDue,
+    )) {
+      return 'Pending';
+    }
     return 'Working';
   }
 

@@ -76,6 +76,16 @@ class CustomerBooking {
 
   double get suggestedDownPayment => (totalAmount * 0.50);
 
+  static bool isHalfPaidCents({required double paid, required double total}) {
+    final totalCents = (total * 100).round();
+    if (totalCents <= 0) return false;
+    final paidCents = (paid * 100).round();
+    return paidCents * 2 >= totalCents;
+  }
+
+  bool get hasMetHalfDownPayment =>
+      isHalfPaidCents(paid: actualAmountPaid, total: totalAmount);
+
   double get balance {
     final rem = totalAmount - actualAmountPaid;
     return rem < 0.005 ? 0.0 : (rem * 100).round() / 100.0;
@@ -99,16 +109,12 @@ class CustomerBooking {
       if (normalized.toLowerCase() == 'cancelled') {
         return 'Cancelled';
       }
-      if (normalized == 'Pending' && actualAmountPaid >= suggestedDownPayment) {
+      if (normalized == 'Pending' && hasMetHalfDownPayment) {
         return 'In Progress';
-      }
-      if (normalized == 'In Progress' &&
-          actualAmountPaid < suggestedDownPayment) {
-        return 'Pending';
       }
       return normalized;
     }
-    if (actualAmountPaid < suggestedDownPayment) {
+    if (!hasMetHalfDownPayment) {
       return 'Pending';
     }
     return 'In Progress';
@@ -182,7 +188,7 @@ class CustomerBooking {
 
     if ((_explicitServiceStatus == 'Pending' ||
             _explicitServiceStatus == null) &&
-        actualAmountPaid >= suggestedDownPayment) {
+        hasMetHalfDownPayment) {
       _explicitServiceStatus = 'Working';
     }
   }
