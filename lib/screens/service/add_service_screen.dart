@@ -475,6 +475,9 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
                   ),
                 ),
                 FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                  ),
                   onPressed: isSaving
                       ? null
                       : () async {

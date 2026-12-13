@@ -8,6 +8,7 @@ import 'package:tmds_app/models/material.dart';
 import 'package:tmds_app/models/payment_transaction.dart';
 import 'package:tmds_app/models/service_item.dart';
 import 'package:tmds_app/models/user_profile.dart';
+import 'package:tmds_app/screens/module/cancellation_history_screen.dart';
 import 'package:tmds_app/services/app_data.dart';
 
 void main() {
@@ -746,6 +747,92 @@ void main() {
         (sum, b) => sum + b.balance,
       );
       expect(activeBalanceDue, 1000.0);
+    });
+  });
+
+  group('Cancellation history & audit trail', () {
+    test('cancelBooking stores reason, cancelledAt, and cancelledBy, and rolls back on DB failure', () async {
+      final b = CustomerBooking(
+        id: 'b_audit_1',
+        customerName: 'Audit Client',
+        phone: '09171234567',
+        services: [ServiceItem(id: 's1', name: 'Wash', price: 800.0)],
+      );
+      await data.addBooking(b);
+
+      data.bookingSyncOverride = (_) async => 'DB write failed';
+      try {
+        final failErr = await data.cancelBooking('b_audit_1', reason: 'Test fail');
+        expect(failErr, 'DB write failed');
+        final rolledBack = data.bookings.firstWhere((x) => x.id == 'b_audit_1');
+        expect(rolledBack.isCancelled, isFalse);
+        expect(rolledBack.cancelledAt, isNull);
+        expect(rolledBack.cancelledBy, isNull);
+      } finally {
+        data.bookingSyncOverride = null;
+      }
+
+      final okErr = await data.cancelBooking('b_audit_1', reason: 'Customer changed date');
+      expect(okErr, isNull);
+      final updated = data.bookings.firstWhere((x) => x.id == 'b_audit_1');
+      expect(updated.isCancelled, isTrue);
+      expect(updated.cancelReason, 'Customer changed date');
+      expect(updated.cancelledAt, isNotNull);
+      expect(updated.cancelledBy, 'Admin');
+    });
+
+    test('cancelledBookings is sorted newest first, excludes non-cancelled, and search finds by reason/customer', () async {
+      final active = CustomerBooking(
+        id: 'b_hist_active',
+        customerName: 'Active Person',
+        phone: '09171234567',
+        serviceStatus: 'Pending',
+      );
+      final older = CustomerBooking(
+        id: 'b_hist_old',
+        customerName: 'Maria Santos',
+        phone: '09171234567',
+        serviceStatus: 'Cancelled',
+        cancelReason: 'Rainstorm',
+        cancelledAt: DateTime(2026, 12, 10, 9, 0),
+        cancelledBy: 'Staff One',
+      );
+      final newer = CustomerBooking(
+        id: 'b_hist_new',
+        customerName: 'Pedro Cruz',
+        phone: '09171234567',
+        serviceStatus: 'Cancelled',
+        cancelReason: 'Sold vehicle',
+        cancelledAt: DateTime(2026, 12, 13, 14, 0),
+        cancelledBy: 'Owner',
+      );
+      await data.addBooking(active);
+      await data.addBooking(older);
+      await data.addBooking(newer);
+
+      final list = data.cancelledBookings;
+      expect(list.length, 2);
+      expect(list[0].id, 'b_hist_new');
+      expect(list[1].id, 'b_hist_old');
+
+      final byReason = CancellationHistoryScreen.filterCancelled(
+        list,
+        query: 'rainstorm',
+        dateFilter: 'All',
+      );
+      expect(byReason.map((b) => b.id).toList(), ['b_hist_old']);
+
+      final byCustomer = CancellationHistoryScreen.filterCancelled(
+        list,
+        query: 'pedro',
+        dateFilter: 'All',
+      );
+      expect(byCustomer.map((b) => b.id).toList(), ['b_hist_new']);
+
+      // Main bookings list (All count) excludes cancelled bookings
+      expect(data.activeBookings.length, 1);
+      expect(data.activeBookings.first.id, 'b_hist_active');
+      expect(data.activeBookings.any((b) => b.isCancelled), isFalse);
     });
   });
 }

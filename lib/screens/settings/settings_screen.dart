@@ -272,6 +272,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.burgundy,
                   foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 48),
                 ),
                 onPressed: isLoading
                     ? null

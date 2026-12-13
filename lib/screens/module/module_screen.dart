@@ -27,6 +27,7 @@ import '../../widgets/status_badge.dart';
 import '../../widgets/tmds_header.dart';
 import '../../widgets/tmds_search_bar.dart';
 import 'add_material_screen.dart';
+import 'cancellation_history_screen.dart';
 import '../customer/add_customer_screen.dart';
 import '../service/receipt_screen.dart';
 import '../service/service_detail_screen.dart';
@@ -233,78 +234,107 @@ class _ModuleScreenState extends State<ModuleScreen> {
       iconColor: AppColors.danger,
       barrierDismissible: false,
       content: (dialogCtx) => StatefulBuilder(
-        builder: (dialogCtx, setDialogState) => Form(
-          key: formKey,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Enter a short reason for cancelling ${booking.customerName} (${booking.vehicleDisplay}). All records will be kept.',
-                style: Theme.of(dialogCtx).textTheme.bodySmall,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextFormField(
-                controller: reasonCtrl,
-                enabled: !isSaving,
-                maxLength: 200,
-                maxLines: 2,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Cancellation reason *',
-                  hintText: 'e.g. Customer rescheduled or did not arrive',
-                ),
-                validator: (v) => AppValidators.requiredText(
-                  v,
-                  label: 'Cancellation reason',
-                  maxLength: 200,
-                ),
-              ),
-              if (isSaving) ...[
-                const SizedBox(height: AppSpacing.sm),
-                const LinearProgressIndicator(),
-              ],
-              const SizedBox(height: AppSpacing.lg),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+        builder: (dialogCtx, setDialogState) => ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: SizedBox(
+            width: double.infinity,
+            child: Form(
+              key: formKey,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextButton(
-                    onPressed: isSaving
-                        ? null
-                        : () => Navigator.pop(dialogCtx, false),
-                    child: const Text('Keep booking'),
+                  Text(
+                    'Enter a short reason for cancelling ${booking.customerName} (${booking.vehicleDisplay}). All records will be kept.',
+                    style: Theme.of(dialogCtx).textTheme.bodySmall,
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.danger,
+                  const SizedBox(height: AppSpacing.md),
+                  TextFormField(
+                    controller: reasonCtrl,
+                    enabled: !isSaving,
+                    maxLength: 200,
+                    maxLines: 2,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'Cancellation reason *',
+                      hintText: 'e.g. Customer rescheduled or did not arrive',
                     ),
-                    onPressed: isSaving
-                        ? null
-                        : () async {
-                            if (!formKey.currentState!.validate()) return;
-                            setDialogState(() => isSaving = true);
-                            try {
-                              cancelErr = await AppData.instance.cancelBooking(
-                                booking.id,
-                                reason: reasonCtrl.text.trim(),
-                              );
-                              submitted = true;
-                            } catch (e) {
-                              cancelErr = 'Could not cancel booking: $e';
-                              submitted = true;
-                            } finally {
-                              if (dialogCtx.mounted) {
-                                Navigator.pop(dialogCtx, true);
-                              }
-                            }
-                          },
-                    child: Text(isSaving ? 'Cancelling...' : 'Cancel booking'),
+                    validator: (v) => AppValidators.requiredText(
+                      v,
+                      label: 'Cancellation reason',
+                      maxLength: 200,
+                    ),
+                  ),
+                  if (isSaving) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    const SizedBox(
+                      height: 4,
+                      child: LinearProgressIndicator(),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.lg),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                          ),
+                          onPressed: isSaving
+                              ? null
+                              : () => Navigator.pop(dialogCtx, false),
+                          child: const Text(
+                            'Keep booking',
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.danger,
+                            minimumSize: const Size(0, 48),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                          ),
+                          onPressed: isSaving
+                              ? null
+                              : () async {
+                                  if (!formKey.currentState!.validate()) return;
+                                  setDialogState(() => isSaving = true);
+                                  try {
+                                    cancelErr = await AppData.instance
+                                        .cancelBooking(
+                                          booking.id,
+                                          reason: reasonCtrl.text.trim(),
+                                        );
+                                    submitted = true;
+                                  } catch (e) {
+                                    cancelErr = 'Could not cancel booking: $e';
+                                    submitted = true;
+                                  } finally {
+                                    if (dialogCtx.mounted) {
+                                      Navigator.pop(dialogCtx, true);
+                                    }
+                                  }
+                                },
+                          child: Text(
+                            isSaving ? 'Cancelling...' : 'Cancel booking',
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -317,9 +347,21 @@ class _ModuleScreenState extends State<ModuleScreen> {
       return;
     }
     setState(() {});
+    final navigator = Navigator.of(context);
     AppSnackbar.showInfo(
       context,
-      'Booking for ${booking.customerName} cancelled.',
+      'Booking cancelled',
+      action: SnackBarAction(
+        label: 'View history',
+        textColor: Colors.white,
+        onPressed: () {
+          navigator.push(
+            MaterialPageRoute(
+              builder: (_) => const CancellationHistoryScreen(),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -567,34 +609,40 @@ class _ModuleScreenState extends State<ModuleScreen> {
       title: 'Void material record?',
       icon: Icons.block_outlined,
       iconColor: AppColors.danger,
-      content: (ctx) => Form(
-        key: formKey,
-        autovalidateMode: AutovalidateMode.onUserInteraction,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Voiding "${mat.name}" excludes it from expense totals while keeping the record for audit.',
-              style: Theme.of(ctx).textTheme.bodySmall,
+      content: (ctx) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: SizedBox(
+          width: double.infinity,
+          child: Form(
+            key: formKey,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Voiding "${mat.name}" excludes it from expense totals while keeping the record for audit.',
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                TextFormField(
+                  controller: reasonCtrl,
+                  maxLength: 200,
+                  maxLines: 2,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Void reason *',
+                    hintText: 'e.g. Duplicate entry or wrong amount',
+                  ),
+                  validator: (v) => AppValidators.requiredText(
+                    v,
+                    label: 'Void reason',
+                    maxLength: 200,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: AppSpacing.md),
-            TextFormField(
-              controller: reasonCtrl,
-              maxLength: 200,
-              maxLines: 2,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Void reason *',
-                hintText: 'e.g. Duplicate entry or wrong amount',
-              ),
-              validator: (v) => AppValidators.requiredText(
-                v,
-                label: 'Void reason',
-                maxLength: 200,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
       actions: [
@@ -603,7 +651,10 @@ class _ModuleScreenState extends State<ModuleScreen> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.danger,
+            minimumSize: const Size(0, 48),
+          ),
           onPressed: () {
             if (!formKey.currentState!.validate()) return;
             Navigator.pop(context, true);
@@ -924,6 +975,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
       },
       actions: [
         FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
           onPressed: () => Navigator.pop(context),
           child: const Text('Close'),
         ),
@@ -1124,10 +1176,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
     final releasedCount =
         sourceList.where((b) => b.serviceStatus == 'Released').length;
 
-    final items = (query.isNotEmpty || _selectedFilter == 'All'
-            ? data.bookings.where((b) => !b.isAutoArchived)
-            : sourceList)
-        .where((booking) {
+    final items = sourceList.where((booking) {
       final matchesSearch =
           booking.customerName.toLowerCase().contains(query) ||
           booking.vehicleDisplay.toLowerCase().contains(query) ||
@@ -1243,10 +1292,48 @@ class _ModuleScreenState extends State<ModuleScreen> {
         const SizedBox(height: AppSpacing.sm),
         Expanded(
           child: items.isEmpty
-              ? const EmptyState(
-                  icon: Icons.directions_car_outlined,
-                  title: 'No bookings found',
-                  hint: 'Try a different search or filter, or tap + to add a booking.',
+              ? SingleChildScrollView(
+                  padding: const EdgeInsets.all(AppSpacing.pagePad),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const EmptyState(
+                        icon: Icons.directions_car_outlined,
+                        title: 'No bookings found',
+                        hint:
+                            'Try a different search or filter, or tap + to add a booking.',
+                      ),
+                      if (query.isNotEmpty &&
+                          CancellationHistoryScreen.filterCancelled(
+                            data.cancelledBookings,
+                            query: query,
+                            dateFilter: 'All',
+                          ).isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        Text(
+                          'Looking for a cancelled booking? See Cancellations.',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.ofMuted(context),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                          ),
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const CancellationHistoryScreen(),
+                            ),
+                          ),
+                          icon: const Icon(Icons.cancel_outlined, size: 18),
+                          label: const Text('See Cancellations'),
+                        ),
+                      ],
+                    ],
+                  ),
                 )
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(
@@ -1314,6 +1401,21 @@ class _ModuleScreenState extends State<ModuleScreen> {
                               ),
                             ],
                           ),
+                          if (booking.isCancelled &&
+                              booking.cancelReason.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              'Cancelled: ${booking.cancelReason}',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: isDark
+                                    ? AppColors.darkDangerText
+                                    : AppColors.dangerText,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 8),
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.center,
@@ -2725,6 +2827,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.burgundy,
                   foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 48),
                 ),
                 child: const Text('Record Advance'),
               ),
@@ -3163,7 +3266,10 @@ class _ModuleScreenState extends State<ModuleScreen> {
                       ],
                       if (isSaving) ...[
                         const SizedBox(height: AppSpacing.sm),
-                        const LinearProgressIndicator(),
+                        const SizedBox(
+                          height: 4,
+                          child: LinearProgressIndicator(),
+                        ),
                       ],
                     ],
                   ],
@@ -3183,6 +3289,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.burgundy,
                   foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 48),
                 ),
                 onPressed: isSaving
                     ? null
@@ -3633,6 +3740,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.burgundy,
                   foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 48),
                 ),
                 onPressed: isSaving
                     ? null

@@ -11,6 +11,7 @@ import '../../widgets/page_container.dart';
 import '../admin/user_management_screen.dart';
 import '../auth/login_screen.dart';
 import '../help/help_screen.dart';
+import '../module/cancellation_history_screen.dart';
 import '../module/module_screen.dart';
 import '../profile/profile_screen.dart';
 import '../reports/reports_screen.dart';
@@ -120,6 +121,13 @@ class MoreScreen extends StatelessWidget {
                 context,
                 const ModuleScreen(module: AppModule.archives),
               ),
+            ),
+          if (data.isAdmin || data.canView(AppModuleKey.bookings))
+            _MoreRow(
+              icon: Icons.cancel_outlined,
+              title: 'Cancellations',
+              subtitle: 'View cancelled bookings & audit trail',
+              onTap: () => _push(context, const CancellationHistoryScreen()),
             ),
           if (data.canView(AppModuleKey.reports))
             _MoreRow(

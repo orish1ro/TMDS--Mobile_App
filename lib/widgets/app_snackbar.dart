@@ -34,12 +34,14 @@ abstract final class AppSnackbar {
     BuildContext context,
     String message, {
     Duration duration = const Duration(seconds: 3),
+    SnackBarAction? action,
   }) {
     _show(
       context,
       message,
       backgroundColor: AppColors.info,
       duration: duration,
+      action: action,
     );
   }
 
@@ -61,6 +63,7 @@ abstract final class AppSnackbar {
     String message, {
     required Color backgroundColor,
     required Duration duration,
+    SnackBarAction? action,
   }) {
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
@@ -76,6 +79,7 @@ abstract final class AppSnackbar {
         ),
         backgroundColor: backgroundColor,
         duration: duration,
+        action: action,
       ),
     );
   }

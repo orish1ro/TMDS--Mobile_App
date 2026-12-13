@@ -7,6 +7,7 @@ import '../screens/admin/user_management_screen.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/help/help_screen.dart';
 import '../screens/home/home_screen.dart';
+import '../screens/module/cancellation_history_screen.dart';
 import '../screens/module/module_screen.dart';
 import '../screens/profile/profile_screen.dart';
 import '../screens/reports/reports_screen.dart';
@@ -251,6 +252,7 @@ class TmdsSideMenu extends StatelessWidget {
                           },
                         ),
                       if (data.canView(AppModuleKey.archives) ||
+                          data.canView(AppModuleKey.bookings) ||
                           data.canView(AppModuleKey.employees) ||
                           data.canView(AppModuleKey.materials) ||
                           data.canView(AppModuleKey.reports) ||
@@ -258,6 +260,25 @@ class TmdsSideMenu extends StatelessWidget {
                         const SizedBox(height: AppSpacing.md),
                         if (!isCollapsed) _sectionLabel('Records'),
                       ],
+                      if (data.isAdmin || data.canView(AppModuleKey.bookings))
+                        _menuItem(
+                          context: context,
+                          icon: Icons.cancel_outlined,
+                          selectedIcon: Icons.cancel_rounded,
+                          label: 'Cancellations',
+                          isSelected: currentRoute == 'Cancellation history',
+                          onTap: () {
+                            _closeDrawerIfNeeded(context);
+                            if (currentRoute == 'Cancellation history') return;
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    const CancellationHistoryScreen(),
+                              ),
+                            );
+                          },
+                        ),
                       if (data.canView(AppModuleKey.archives))
                         _menuItem(
                           context: context,

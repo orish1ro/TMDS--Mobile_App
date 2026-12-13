@@ -25,6 +25,8 @@ class CustomerBooking {
     this.completedAt,
     this.isArchived = false,
     this.cancelReason = '',
+    this.cancelledAt,
+    this.cancelledBy,
   }) : vehicle =
            vehicle ??
            (brand.isNotEmpty || model.isNotEmpty
@@ -61,6 +63,8 @@ class CustomerBooking {
   DateTime? completedAt;
   bool isArchived;
   String cancelReason;
+  DateTime? cancelledAt;
+  String? cancelledBy;
 
   static DateTime _dateOnly(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
 
@@ -248,6 +252,8 @@ class CustomerBooking {
     'completed_at': completedAt?.toIso8601String(),
     'is_archived': isArchived,
     'cancel_reason': cancelReason,
+    'cancelled_at': cancelledAt?.toIso8601String(),
+    'cancelled_by': cancelledBy,
     'services': services.map((s) => s.toMap()).toList(),
     'payment_history': paymentHistory.map((p) => p.toMap()).toList(),
   };
@@ -278,6 +284,11 @@ class CustomerBooking {
         : null,
     isArchived: map['is_archived'] ?? false,
     cancelReason: map['cancel_reason']?.toString() ?? '',
+    cancelledAt: map['cancelled_at'] != null &&
+            map['cancelled_at'].toString().trim().isNotEmpty
+        ? DateTime.tryParse(map['cancelled_at'].toString().trim())
+        : null,
+    cancelledBy: map['cancelled_by']?.toString(),
     services:
         (map['services'] as List<dynamic>?)
             ?.map((e) => ServiceItem.fromMap(Map<String, dynamic>.from(e)))
@@ -291,4 +302,54 @@ class CustomerBooking {
             .toList() ??
         [],
   );
+
+  CustomerBooking copyWith({
+    String? id,
+    String? customerName,
+    String? phone,
+    String? address,
+    String? brand,
+    String? model,
+    String? vehicle,
+    String? plateNumber,
+    String? color,
+    String? notes,
+    List<ServiceItem>? services,
+    double? actualAmountPaid,
+    String? serviceStatus,
+    String? paymentStatus,
+    List<PaymentTransaction>? paymentHistory,
+    DateTime? createdAt,
+    DateTime? bookingDate,
+    DateTime? completedAt,
+    bool? isArchived,
+    String? cancelReason,
+    DateTime? cancelledAt,
+    String? cancelledBy,
+  }) {
+    return CustomerBooking(
+      id: id ?? this.id,
+      customerName: customerName ?? this.customerName,
+      phone: phone ?? this.phone,
+      address: address ?? this.address,
+      brand: brand ?? this.brand,
+      model: model ?? this.model,
+      vehicle: vehicle ?? this.vehicle,
+      plateNumber: plateNumber ?? this.plateNumber,
+      color: color ?? this.color,
+      notes: notes ?? this.notes,
+      services: services ?? this.services.map((s) => s.copyWith()).toList(),
+      actualAmountPaid: actualAmountPaid ?? this.actualAmountPaid,
+      serviceStatus: serviceStatus ?? _explicitServiceStatus,
+      paymentStatus: paymentStatus ?? _explicitPaymentStatus,
+      paymentHistory: paymentHistory ?? List.from(this.paymentHistory),
+      createdAt: createdAt ?? this.createdAt,
+      bookingDate: bookingDate ?? this.bookingDate,
+      completedAt: completedAt ?? this.completedAt,
+      isArchived: isArchived ?? this.isArchived,
+      cancelReason: cancelReason ?? this.cancelReason,
+      cancelledAt: cancelledAt ?? this.cancelledAt,
+      cancelledBy: cancelledBy ?? this.cancelledBy,
+    );
+  }
 }

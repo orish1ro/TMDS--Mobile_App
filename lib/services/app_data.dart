@@ -431,6 +431,17 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   List<CustomerBooking> get archivedBookings =>
       bookings.where((b) => b.isAutoArchived).toList();
 
+  // Cancelled bookings (sorted newest cancellation first)
+  List<CustomerBooking> get cancelledBookings {
+    final list = bookings.where((b) => b.isCancelled).toList();
+    list.sort((a, b) {
+      final aTime = a.cancelledAt ?? a.createdAt;
+      final bTime = b.cancelledAt ?? b.createdAt;
+      return bTime.compareTo(aTime);
+    });
+    return list;
+  }
+
   final List<Customer> customers = [];
   final List<Employee> employees = [];
   final List<MaterialItem> materials = [];
@@ -961,9 +972,18 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     final booking = bookings[bIndex];
     if (booking.isCancelled) return 'Booking is already cancelled.';
     final snapshot = CustomerBooking.fromMap(booking.toMap());
+    final profile = currentProfile;
+    final cancelledBy =
+        (profile != null && profile.displayName.trim().isNotEmpty)
+            ? profile.displayName.trim()
+            : (profile != null && profile.email.trim().isNotEmpty
+                ? profile.email.trim()
+                : 'Owner / Admin');
 
     booking.serviceStatus = 'Cancelled';
     booking.cancelReason = trimmedReason;
+    booking.cancelledAt = DateTime.now();
+    booking.cancelledBy = cancelledBy;
     notifyListeners();
 
     final err = bookingSyncOverride != null

@@ -44,6 +44,8 @@ CREATE TABLE IF NOT EXISTS public.bookings (
     payment_status TEXT,
     booking_date DATE,
     cancel_reason TEXT DEFAULT '',
+    cancelled_at TIMESTAMPTZ,
+    cancelled_by TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     completed_at TIMESTAMPTZ,
     is_archived BOOLEAN DEFAULT FALSE,
@@ -113,6 +115,8 @@ ALTER TABLE public.bookings
     ADD COLUMN IF NOT EXISTS payment_status TEXT,
     ADD COLUMN IF NOT EXISTS booking_date DATE,
     ADD COLUMN IF NOT EXISTS cancel_reason TEXT DEFAULT '',
+    ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS cancelled_by TEXT,
     ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ,
     ADD COLUMN IF NOT EXISTS is_archived BOOLEAN DEFAULT FALSE,
     ADD COLUMN IF NOT EXISTS payment_history JSONB DEFAULT '[]'::jsonb;

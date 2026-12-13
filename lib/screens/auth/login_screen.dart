@@ -213,6 +213,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
             FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
               onPressed: isResetting
                   ? null
                   : () async {
@@ -262,6 +263,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         actions: [
                           FilledButton(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 48),
+                            ),
                             onPressed: () => Navigator.pop(context),
                             child: const Text('OK'),
                           ),

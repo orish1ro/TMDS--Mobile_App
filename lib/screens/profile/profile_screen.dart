@@ -133,6 +133,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
           onPressed: () {
             if (isSaving) return;
             final valid = AppFormHelpers.validateAndFocusFirstInvalid(

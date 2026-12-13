@@ -389,6 +389,9 @@ class _AddMaterialScreenState extends State<AddMaterialScreen> {
                               ),
                               actions: [
                                 FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    minimumSize: const Size(0, 48),
+                                  ),
                                   onPressed: () => Navigator.pop(context),
                                   child: const Text('Close'),
                                 ),
