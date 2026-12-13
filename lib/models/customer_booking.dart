@@ -90,6 +90,22 @@ class CustomerBooking {
   bool get hasMetHalfDownPayment =>
       isHalfPaidCents(paid: actualAmountPaid, total: totalAmount);
 
+  static int paidPercentFloor({required double paid, required double total}) {
+    final totalCents = (total * 100).round();
+    if (totalCents <= 0) return 0;
+    final paidCents = (paid * 100).round();
+    if (paidCents <= 0) return 0;
+    if (paidCents >= totalCents) return 100;
+    final pct = (paidCents * 100) ~/ totalCents;
+    if (pct <= 0) return 1;
+    return pct >= 100 ? 99 : pct;
+  }
+
+  int get paidPercent =>
+      paidPercentFloor(paid: actualAmountPaid, total: totalAmount);
+
+  String get paidPercentLabel => '$paidPercent% paid';
+
   double get balance {
     final rem = totalAmount - actualAmountPaid;
     return rem < 0.005 ? 0.0 : (rem * 100).round() / 100.0;

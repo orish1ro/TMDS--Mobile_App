@@ -1352,7 +1352,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                         ? (booking.actualAmountPaid / booking.totalAmount)
                               .clamp(0.0, 1.0)
                         : 0.0;
-                    final paidPct = (ratio * 100).round();
+                    final paidLabel = booking.paidPercentLabel;
                     final canEditBookings = data.canEdit(
                       AppModuleKey.bookings,
                     );
@@ -1478,7 +1478,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                           Row(
                             children: [
                               Text(
-                                '$paidPct% paid',
+                                paidLabel,
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: AppColors.ofMuted(context),
                                   fontWeight: FontWeight.w600,
@@ -1737,7 +1737,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                         ? (booking.actualAmountPaid / booking.totalAmount)
                               .clamp(0.0, 1.0)
                         : 0.0;
-                    final paidPct = (ratio * 100).round();
+                    final paidLabel = booking.paidPercentLabel;
                     final canEditPayments = data.canEdit(
                       AppModuleKey.payments,
                     );
@@ -1830,7 +1830,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '$paidPct% paid',
+                            paidLabel,
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: AppColors.ofMuted(context),
                               fontWeight: FontWeight.w600,
@@ -2622,24 +2622,32 @@ class _ModuleScreenState extends State<ModuleScreen> {
                           color: AppColors.paper,
                         ),
                         child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.calendar_month,
-                                  size: 18,
-                                  color: AppColors.burgundy,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  _formatDate(advanceDate),
-                                  style: Theme.of(ctx).textTheme.titleSmall,
-                                ),
-                              ],
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.calendar_month,
+                                    size: 18,
+                                    color: AppColors.burgundy,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      _formatDate(advanceDate),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(ctx).textTheme.titleSmall,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
+                            const SizedBox(width: 8),
                             Text(
                               'Change Date',
+                              maxLines: 1,
+                              softWrap: false,
                               style: Theme.of(ctx).textTheme.labelMedium
                                   ?.copyWith(color: AppColors.burgundy),
                             ),
@@ -2998,24 +3006,32 @@ class _ModuleScreenState extends State<ModuleScreen> {
                           color: AppColors.paper,
                         ),
                         child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.calendar_month,
-                                  size: 18,
-                                  color: AppColors.burgundy,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  _formatDate(paymentDate),
-                                  style: Theme.of(ctx).textTheme.titleSmall,
-                                ),
-                              ],
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.calendar_month,
+                                    size: 18,
+                                    color: AppColors.burgundy,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      _formatDate(paymentDate),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(ctx).textTheme.titleSmall,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
+                            const SizedBox(width: 8),
                             Text(
                               'Change Date',
+                              maxLines: 1,
+                              softWrap: false,
                               style: Theme.of(ctx).textTheme.labelMedium
                                   ?.copyWith(color: AppColors.burgundy),
                             ),
@@ -3838,21 +3854,26 @@ class _ModuleScreenState extends State<ModuleScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.currency_exchange,
-                    size: 16,
-                    color: AppColors.ink,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Text(
-                    'Cash Advance Records',
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                ],
+              Expanded(
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.currency_exchange,
+                      size: 16,
+                      color: AppColors.ink,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        'Cash Advance Records',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                  ],
+                ),
               ),
               TextButton(
                 onPressed: () => _openEmployeePaymentHistoryDialog(emp),
@@ -3927,11 +3948,16 @@ class _ModuleScreenState extends State<ModuleScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 2,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       '₱${p.amount.toCurrency()} • ${p.paymentMethod}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                         fontFeatures: const [FontFeature.tabularFigures()],
@@ -3939,6 +3965,8 @@ class _ModuleScreenState extends State<ModuleScreen> {
                     ),
                     Text(
                       _formatDate(p.date),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.labelSmall,
                     ),
                   ],
@@ -4734,12 +4762,16 @@ class _ModuleScreenState extends State<ModuleScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
-                                Text(
-                                  '${isArchivedAdvance ? 'Amount' : 'Paid'}: ',
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    color: isArchivedAdvance
-                                        ? AppColors.warningText
-                                        : AppColors.burgundy,
+                                Flexible(
+                                  child: Text(
+                                    '${isArchivedAdvance ? 'Amount' : 'Paid'}: ',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      color: isArchivedAdvance
+                                          ? AppColors.warningText
+                                          : AppColors.burgundy,
+                                    ),
                                   ),
                                 ),
                                 MoneyText(

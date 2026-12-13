@@ -835,4 +835,25 @@ void main() {
       expect(data.activeBookings.any((b) => b.isCancelled), isFalse);
     });
   });
+
+  group('Paid percentage floor label', () {
+    test('Rounds down on exact centavos and handles 0/0 and decimal totals safely', () {
+      expect(CustomerBooking.paidPercentFloor(paid: 499, total: 1000), 49);
+      expect(CustomerBooking.paidPercentFloor(paid: 500, total: 1000), 50);
+      expect(CustomerBooking.paidPercentFloor(paid: 999, total: 1000), 99);
+      expect(CustomerBooking.paidPercentFloor(paid: 999.99, total: 1000), 99);
+      expect(CustomerBooking.paidPercentFloor(paid: 1000, total: 1000), 100);
+      expect(CustomerBooking.paidPercentFloor(paid: 0, total: 0), 0);
+      expect(CustomerBooking.paidPercentFloor(paid: 0, total: 1000), 0);
+      expect(CustomerBooking.paidPercentFloor(paid: 1, total: 1000), 1);
+      expect(
+        CustomerBooking.paidPercentFloor(paid: 1166.66, total: 2333.33),
+        49,
+      );
+      expect(
+        CustomerBooking.paidPercentFloor(paid: 1166.67, total: 2333.33),
+        50,
+      );
+    });
+  });
 }

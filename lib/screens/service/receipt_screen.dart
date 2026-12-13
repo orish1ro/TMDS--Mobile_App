@@ -321,7 +321,15 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: theme.textTheme.bodySmall),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
             MoneyText(amount, style: theme.textTheme.titleSmall),
           ],
         ),
@@ -337,7 +345,15 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: theme.textTheme.bodySmall),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
             StatusBadge(status),
           ],
         ),

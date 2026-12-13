@@ -400,9 +400,15 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                         'Customer Name',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
-                      Text(
-                        _booking.customerName,
-                        style: Theme.of(context).textTheme.titleSmall,
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Text(
+                          _booking.customerName,
+                          textAlign: TextAlign.end,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
                       ),
                     ],
                   ),
@@ -414,9 +420,15 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                         'Phone Number',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
-                      Text(
-                        _booking.phone.isNotEmpty ? _booking.phone : 'N/A',
-                        style: Theme.of(context).textTheme.titleSmall,
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Text(
+                          _booking.phone.isNotEmpty ? _booking.phone : 'N/A',
+                          textAlign: TextAlign.end,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
                       ),
                     ],
                   ),
@@ -428,9 +440,15 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                         'Vehicle',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
-                      Text(
-                        _booking.vehicleDisplay,
-                        style: Theme.of(context).textTheme.titleSmall,
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Text(
+                          _booking.vehicleDisplay,
+                          textAlign: TextAlign.end,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
                       ),
                     ],
                   ),
