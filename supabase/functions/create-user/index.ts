@@ -57,30 +57,69 @@ function jsonResponse(body: Record<string, unknown>, status = 200): Response {
   });
 }
 
-function validatePassword(password: string, email: string): string | null {
-  if (!password || /\s/.test(password)) {
-    return "Password cannot be empty or contain spaces.";
-  }
-  if (password.length < 8) {
-    return "Password must be at least 8 characters.";
-  }
-  if (!/[A-Z]/.test(password)) {
-    return "Password must include at least 1 uppercase letter.";
-  }
-  if (!/[a-z]/.test(password)) {
-    return "Password must include at least 1 lowercase letter.";
-  }
-  if (!/[0-9]/.test(password)) {
-    return "Password must include at least 1 number.";
-  }
-  if (!/[^A-Za-z0-9\s]/.test(password)) {
-    return "Password must include at least 1 symbol.";
-  }
+function randomIndex(max: number): number {
+  const buf = new Uint32Array(1);
+  const limit = Math.floor(0x100000000 / max) * max;
+  let val = 0;
+  do {
+    crypto.getRandomValues(buf);
+    val = buf[0];
+  } while (val >= limit);
+  return val % max;
+}
+
+function generateTemporaryPassword(email: string, length = 14): string {
+  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const lower = "abcdefghijkmnopqrstuvwxyz";
+  const digits = "23456789";
+  const symbols = "!@#$%^&*-_+?";
+  const all = upper + lower + digits + symbols;
   const localPart = email.split("@")[0]?.toLowerCase() ?? "";
-  if (localPart.length >= 3 && password.toLowerCase().includes(localPart)) {
-    return "Password cannot contain the email name.";
+
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const chars: string[] = [
+      upper[randomIndex(upper.length)],
+      lower[randomIndex(lower.length)],
+      digits[randomIndex(digits.length)],
+      symbols[randomIndex(symbols.length)],
+    ];
+    while (chars.length < Math.max(length, 12)) {
+      chars.push(all[randomIndex(all.length)]);
+    }
+    // Fisher-Yates shuffle
+    for (let i = chars.length - 1; i > 0; i--) {
+      const j = randomIndex(i + 1);
+      const tmp = chars[i];
+      chars[i] = chars[j];
+      chars[j] = tmp;
+    }
+    const candidate = chars.join("");
+    if (
+      localPart.length < 3 ||
+      !candidate.toLowerCase().includes(localPart)
+    ) {
+      return candidate;
+    }
   }
-  return null;
+  return "TmDs#94Kp!72Qx";
+}
+
+function isDuplicateEmailError(message?: string | null, code?: string | null): boolean {
+  if (code === "23505") return true;
+  const msg = (message ?? "").toLowerCase();
+  return (
+    msg.includes("already been registered") ||
+    msg.includes("already registered") ||
+    msg.includes("already exists") ||
+    msg.includes("duplicate key") ||
+    msg.includes("unique constraint")
+  );
+}
+
+function deriveTemporaryDisplayName(email: string): string {
+  const prefix = (email.split("@")[0] ?? "").trim();
+  const cleaned = prefix.replace(/\s+/g, " ").slice(0, 60).trim();
+  return cleaned.length > 0 ? cleaned : "User";
 }
 
 Deno.serve(async (req: Request) => {
@@ -146,29 +185,38 @@ Deno.serve(async (req: Request) => {
   }
 
   const rawEmail = typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
-  const password = typeof payload.password === "string" ? payload.password : "";
-  const rawName = typeof payload.displayName === "string"
-    ? payload.displayName.trim().replace(/\s+/g, " ")
-    : "";
   const role = typeof payload.role === "string" ? payload.role.trim().toLowerCase() : "staff";
   const rawPerms = (payload.permissions && typeof payload.permissions === "object")
     ? (payload.permissions as Record<string, unknown>)
     : {};
 
   if (!rawEmail || rawEmail.length > 254 || /\s/.test(rawEmail) || !EMAIL_REGEX.test(rawEmail)) {
-    return jsonResponse({ error: "Enter a valid email address." }, 400);
-  }
-  if (rawName.length < 2 || rawName.length > 60) {
-    return jsonResponse({ error: "Display name must be 2 to 60 characters." }, 400);
+    return jsonResponse({ error: "Enter a valid email" }, 400);
   }
   if (!ALLOWED_ROLES.has(role)) {
     return jsonResponse({ error: "Role must be 'admin' or 'staff'." }, 400);
   }
 
-  const pwError = validatePassword(password, rawEmail);
-  if (pwError) {
-    return jsonResponse({ error: pwError }, 400);
+  // Block duplicate emails (case-insensitive, trimmed) before creating Auth user
+  const { data: existingProfile, error: existingErr } = await adminClient
+    .from("profiles")
+    .select("id")
+    .ilike("email", rawEmail)
+    .limit(1)
+    .maybeSingle();
+
+  if (existingErr) {
+    return jsonResponse(
+      { error: `Failed to check existing email: ${existingErr.message}` },
+      500,
+    );
   }
+  if (existingProfile) {
+    return jsonResponse({ error: "This email is already registered." }, 409);
+  }
+
+  const tempDisplayName = deriveTemporaryDisplayName(rawEmail);
+  const tempPassword = generateTemporaryPassword(rawEmail, 14);
 
   const normalizedPerms: Array<{ module: string; level: string }> = [];
   for (const mod of ALLOWED_MODULES) {
@@ -185,15 +233,21 @@ Deno.serve(async (req: Request) => {
     normalizedPerms.push({ module: mod, level });
   }
 
-  // 4. Create Auth user
+  // 4. Create Auth user with server-generated temporary password & forced reset flag
   const { data: created, error: createErr } = await adminClient.auth.admin.createUser({
     email: rawEmail,
-    password,
+    password: tempPassword,
     email_confirm: true,
-    user_metadata: { full_name: rawName },
+    user_metadata: {
+      full_name: tempDisplayName,
+      must_change_password: true,
+    },
   });
 
   if (createErr || !created?.user) {
+    if (isDuplicateEmailError(createErr?.message, createErr?.code)) {
+      return jsonResponse({ error: "This email is already registered." }, 409);
+    }
     return jsonResponse(
       { error: createErr?.message ?? "Failed to create auth user." },
       400,
@@ -202,38 +256,28 @@ Deno.serve(async (req: Request) => {
 
   const newUserId = created.user.id;
 
-  // 5. Insert profile and module_permissions; rollback Auth user on any failure
-  const { error: insertProfileErr } = await adminClient.from("profiles").insert({
-    id: newUserId,
-    email: rawEmail,
-    display_name: rawName,
-    role,
-    active: true,
-  });
+  // 5. Insert profile and module_permissions via audited RPC so audit_logs
+  //    attributes the change to the calling admin; rollback Auth user on failure
+  const { error: insertProfileErr } = await adminClient.rpc(
+    "admin_insert_profile_audited",
+    {
+      p_actor_id: userData.user.id,
+      p_id: newUserId,
+      p_email: rawEmail,
+      p_display_name: tempDisplayName,
+      p_role: role,
+      p_active: true,
+      p_permissions: normalizedPerms,
+    },
+  );
 
   if (insertProfileErr) {
     await adminClient.auth.admin.deleteUser(newUserId);
+    if (isDuplicateEmailError(insertProfileErr.message, insertProfileErr.code)) {
+      return jsonResponse({ error: "This email is already registered." }, 409);
+    }
     return jsonResponse(
       { error: `Failed to create user profile: ${insertProfileErr.message}` },
-      500,
-    );
-  }
-
-  const permRows = normalizedPerms.map((p) => ({
-    user_id: newUserId,
-    module: p.module,
-    level: p.level,
-  }));
-
-  const { error: insertPermsErr } = await adminClient
-    .from("module_permissions")
-    .insert(permRows);
-
-  if (insertPermsErr) {
-    await adminClient.from("profiles").delete().eq("id", newUserId);
-    await adminClient.auth.admin.deleteUser(newUserId);
-    return jsonResponse(
-      { error: `Failed to save module permissions: ${insertPermsErr.message}` },
       500,
     );
   }
@@ -242,9 +286,10 @@ Deno.serve(async (req: Request) => {
     user: {
       id: newUserId,
       email: rawEmail,
-      displayName: rawName,
+      displayName: tempDisplayName,
       role,
       active: true,
     },
+    temporaryPassword: tempPassword,
   }, 201);
 });

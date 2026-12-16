@@ -45,6 +45,8 @@ class _AppCardState extends State<AppCard> {
       child: widget.onTap != null
           ? Material(
               color: Colors.transparent,
+              borderRadius: BorderRadius.circular(AppRadius.r16),
+              clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: widget.onTap,
                 onHighlightChanged: (v) {
@@ -54,7 +56,12 @@ class _AppCardState extends State<AppCard> {
                 child: content,
               ),
             )
-          : content,
+          : Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(AppRadius.r16),
+              clipBehavior: Clip.antiAlias,
+              child: content,
+            ),
     );
 
     if (widget.onTap == null) return card;

@@ -141,7 +141,7 @@ abstract final class HelpContent {
       title: 'Profile & Settings',
       purpose: 'View account info, adjust text size, change your password, or log out.',
       steps: [
-        'Open Profile from the More tab to view admin details or tap Edit profile to update the name, email, and phone shown on the screen while it is open.',
+        'Tap your profile card at the top of the More tab to view admin details or tap Edit profile to update the name, email, and phone shown on the screen while it is open.',
         'Open Settings from the More tab to choose your Text size (Normal, Large, or Extra large) or Change Password (requires your current password).',
         'Tap Log out in the More tab, side menu, Profile, or Settings to sign out.',
       ],
@@ -212,7 +212,7 @@ abstract final class HelpContent {
       topic: 'Bookings',
       question: 'What fields are required when adding a booking?',
       answer:
-          'You must enter Customer full name, Phone number, custom brand or model if Other is selected, and at least one service.',
+          'You must enter Customer full name, Phone number, custom make or model if Other is selected, and at least one service.',
     ),
     HelpFaqItem(
       topic: 'Payments',

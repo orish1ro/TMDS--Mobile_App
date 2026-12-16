@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/validators.dart';
@@ -60,63 +63,173 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     }
   }
 
-  void _openUserSheet({UserProfile? existing}) {
+  Future<void> _showTemporaryPasswordDialog({
+    required String email,
+    required String temporaryPassword,
+  }) async {
+    bool copied = false;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final theme = Theme.of(ctx);
+          return AlertDialog(
+            backgroundColor: AppColors.ofCard(ctx),
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.r28),
+            ),
+            title: Row(
+              children: [
+                Icon(
+                  Icons.key_rounded,
+                  color: AppColors.ofMaroonAccent(ctx),
+                  size: 22,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'User created',
+                    style: theme.textTheme.titleLarge,
+                  ),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: 380,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Email',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: AppColors.ofMuted(ctx),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    SelectableText(
+                      email,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'Temporary password',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: AppColors.ofMuted(ctx),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.sm,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.ofBackground(ctx),
+                        borderRadius: BorderRadius.circular(AppRadius.r12),
+                        border: Border.all(color: AppColors.ofBorder(ctx)),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: SelectableText(
+                              temporaryPassword,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontFamily: 'monospace',
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          FilledButton.tonalIcon(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 40),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.md,
+                              ),
+                            ),
+                            onPressed: () async {
+                              await Clipboard.setData(
+                                ClipboardData(text: temporaryPassword),
+                              );
+                              setDialogState(() => copied = true);
+                            },
+                            icon: Icon(
+                              copied ? Icons.check_rounded : Icons.copy_rounded,
+                              size: 18,
+                            ),
+                            label: Text(copied ? 'Copied' : 'Copy'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'Share this with the staff. They must change it after first login.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.ofMuted(ctx),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                ),
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Done'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _openUserSheet({UserProfile? existing}) async {
     final isEditing = existing != null;
     final isSelf = existing?.id == AppData.instance.currentProfile?.id;
 
     final formKey = GlobalKey<FormState>();
     final emailController = TextEditingController(text: existing?.email ?? '');
-    final passwordController = TextEditingController();
     final nameController = TextEditingController(
       text: existing?.displayName ?? '',
     );
 
     final emailFocus = FocusNode();
-    final passwordFocus = FocusNode();
     final nameFocus = FocusNode();
 
     UserRole role = existing?.role ?? UserRole.staff;
     bool active = existing?.active ?? true;
-    bool obscurePassword = true;
     bool isSaving = false;
     String? submitError;
+    String? emailError;
 
     final Map<AppModuleKey, AccessLevel> permissions = {
       for (final mod in AppModuleKey.values)
         mod: existing?.permissions[mod] ?? AccessLevel.none,
     };
 
-    showAppBottomSheet<void>(
+    final outcome = await showAppBottomSheet<
+        ({
+          bool isCreated,
+          String email,
+          String? displayName,
+          String? temporaryPassword,
+        })>(
       context: context,
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
             final theme = Theme.of(ctx);
-            final emailText = emailController.text.trim();
-            final pwText = passwordController.text;
-            final strength = AppValidators.passwordStrengthScore(
-              pwText,
-              email: emailText,
-            );
-            final checks = AppValidators.passwordRuleChecks(
-              pwText,
-              email: emailText,
-            );
-            final Color strengthColor;
-            final String strengthLabel;
-            if (pwText.isEmpty) {
-              strengthColor = AppColors.border;
-              strengthLabel = 'Enter a strong password';
-            } else if (strength < 0.45) {
-              strengthColor = AppColors.danger;
-              strengthLabel = 'Weak';
-            } else if (strength < 0.85) {
-              strengthColor = AppColors.warning;
-              strengthLabel = 'Fair';
-            } else {
-              strengthColor = AppColors.success;
-              strengthLabel = 'Strong';
-            }
 
             return SingleChildScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -152,105 +265,26 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                         controller: emailController,
                         focusNode: emailFocus,
                         keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.next,
+                        textInputAction: TextInputAction.done,
                         autofillHints: const [AutofillHints.email],
-                        onChanged: (_) => setSheetState(() {}),
-                        decoration: const InputDecoration(
+                        onChanged: (_) {
+                          if (emailError != null || submitError != null) {
+                            setSheetState(() {
+                              emailError = null;
+                              submitError = null;
+                            });
+                          }
+                        },
+                        decoration: InputDecoration(
                           labelText: 'Email *',
                           hintText: 'e.g. staff@tmds.com',
-                          prefixIcon: Icon(Icons.email_outlined),
+                          prefixIcon: const Icon(Icons.email_outlined),
+                          errorText: emailError,
                         ),
-                        validator: AppValidators.email,
+                        validator: (v) => AppValidators.email(v) != null
+                            ? 'Enter a valid email'
+                            : null,
                       ),
-                      const SizedBox(height: AppSpacing.md),
-                      TextFormField(
-                        controller: passwordController,
-                        focusNode: passwordFocus,
-                        obscureText: obscurePassword,
-                        textInputAction: TextInputAction.next,
-                        autofillHints: const [AutofillHints.newPassword],
-                        onChanged: (_) => setSheetState(() {}),
-                        decoration: InputDecoration(
-                          labelText: 'Password *',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: IconButton(
-                            tooltip: obscurePassword
-                                ? 'Show password'
-                                : 'Hide password',
-                            icon: Icon(
-                              obscurePassword
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                            ),
-                            onPressed: () => setSheetState(
-                              () => obscurePassword = !obscurePassword,
-                            ),
-                          ),
-                        ),
-                        validator: (v) => AppValidators.strongPassword(
-                          v,
-                          email: emailController.text,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.pill,
-                              ),
-                              child: LinearProgressIndicator(
-                                value: pwText.isEmpty ? 0.0 : strength,
-                                minHeight: 6,
-                                backgroundColor: AppColors.background,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  strengthColor,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Text(
-                            strengthLabel,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: pwText.isEmpty
-                                  ? AppColors.mutedWarm
-                                  : strengthColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      for (final rule in checks)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 3),
-                          child: Row(
-                            children: [
-                              Icon(
-                                rule.passed
-                                    ? Icons.check_circle_rounded
-                                    : Icons.radio_button_unchecked_rounded,
-                                size: 16,
-                                color: rule.passed
-                                    ? AppColors.success
-                                    : AppColors.muted,
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  rule.label,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: rule.passed
-                                        ? AppColors.inkWarm
-                                        : AppColors.mutedWarm,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       const SizedBox(height: AppSpacing.md),
                     ] else ...[
                       Text(
@@ -258,25 +292,24 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                         style: theme.textTheme.bodySmall,
                       ),
                       const SizedBox(height: AppSpacing.md),
-                    ],
-
-                    TextFormField(
-                      controller: nameController,
-                      focusNode: nameFocus,
-                      textCapitalization: TextCapitalization.words,
-                      textInputAction: TextInputAction.done,
-                      autofillHints: const [AutofillHints.name],
-                      maxLength: 60,
-                      buildCounter: AppFormHelpers.buildCounterNearLimit,
-                      decoration: const InputDecoration(
-                        labelText: 'Display name *',
-                        hintText: 'e.g. Juan Dela Cruz',
-                        prefixIcon: Icon(Icons.person_outline),
+                      TextFormField(
+                        controller: nameController,
+                        focusNode: nameFocus,
+                        textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.done,
+                        autofillHints: const [AutofillHints.name],
+                        maxLength: 60,
+                        buildCounter: AppFormHelpers.buildCounterNearLimit,
+                        decoration: const InputDecoration(
+                          labelText: 'Display name *',
+                          hintText: 'e.g. Juan Dela Cruz',
+                          prefixIcon: Icon(Icons.person_outline),
+                        ),
+                        validator: (v) =>
+                            AppValidators.personName(v, label: 'Display name'),
                       ),
-                      validator: (v) =>
-                          AppValidators.personName(v, label: 'Display name'),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
+                      const SizedBox(height: AppSpacing.md),
+                    ],
 
                     Text('Role', style: theme.textTheme.titleSmall),
                     const SizedBox(height: AppSpacing.sm),
@@ -485,6 +518,10 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       onPressed: isSaving
                           ? null
                           : () async {
+                              if (isSaving) return;
+                              if (emailError != null) {
+                                setSheetState(() => emailError = null);
+                              }
                               final valid =
                                   AppFormHelpers.validateAndFocusFirstInvalid(
                                     formKey,
@@ -498,25 +535,16 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                                               ) !=
                                               null,
                                         ),
-                                      if (!isEditing)
+                                      if (isEditing)
                                         (
-                                          node: passwordFocus,
+                                          node: nameFocus,
                                           isInvalid: () =>
-                                              AppValidators.strongPassword(
-                                                passwordController.text,
-                                                email: emailController.text,
+                                              AppValidators.personName(
+                                                nameController.text,
+                                                label: 'Display name',
                                               ) !=
                                               null,
                                         ),
-                                      (
-                                        node: nameFocus,
-                                        isInvalid: () =>
-                                            AppValidators.personName(
-                                              nameController.text,
-                                              label: 'Display name',
-                                            ) !=
-                                            null,
-                                      ),
                                     ],
                                   );
                               if (!valid) return;
@@ -524,83 +552,124 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                               setSheetState(() {
                                 isSaving = true;
                                 submitError = null;
+                                emailError = null;
                               });
 
-                              final cleanName =
-                                  AppValidators.normalizePersonName(
-                                    nameController.text,
-                                  );
-
-                              if (!isEditing) {
-                                final result = await AppData.instance
-                                    .createUser(
-                                      email: AppValidators.normalizeEmail(
+                              bool didCloseSheet = false;
+                              try {
+                                if (!isEditing) {
+                                  final normalizedEmail =
+                                      AppValidators.normalizeEmail(
                                         emailController.text,
-                                      ),
-                                      password: passwordController.text,
-                                      displayName: cleanName,
-                                      role: role,
-                                      permissions: permissions,
-                                    );
-                                if (!sheetCtx.mounted) return;
-                                if (result.error != null) {
-                                  setSheetState(() {
-                                    isSaving = false;
-                                    submitError = result.error;
-                                  });
-                                  return;
-                                }
-                                Navigator.pop(sheetCtx);
-                                if (!mounted) return;
-                                AppSnackbar.showSuccess(
-                                  context,
-                                  'User "$cleanName" created.',
-                                );
-                                _loadUsers();
-                              } else {
-                                final updErr = await AppData.instance
-                                    .updateProfile(
-                                      userId: existing.id,
-                                      displayName: cleanName,
-                                      role: role,
-                                      active: active,
-                                    );
-                                if (!sheetCtx.mounted) return;
-                                if (updErr != null) {
-                                  setSheetState(() {
-                                    isSaving = false;
-                                    submitError = updErr;
-                                  });
-                                  return;
-                                }
+                                      );
 
-                                final permErr = await AppData.instance
-                                    .setPermissions(
-                                      existing.id,
-                                      role == UserRole.admin
-                                          ? {
-                                              for (final m
-                                                  in AppModuleKey.values)
-                                                m: AccessLevel.edit,
-                                            }
-                                          : permissions,
-                                    );
-                                if (!sheetCtx.mounted) return;
-                                if (permErr != null) {
-                                  setSheetState(() {
-                                    isSaving = false;
-                                    submitError = permErr;
-                                  });
-                                  return;
-                                }
+                                  final existsLocally = _users.any(
+                                    (u) =>
+                                        u.email.trim().toLowerCase() ==
+                                        normalizedEmail,
+                                  );
+                                  final existsInDb =
+                                      existsLocally ||
+                                      await AppData.instance.isEmailRegistered(
+                                        normalizedEmail,
+                                      );
+                                  if (!sheetCtx.mounted) return;
+                                  if (existsInDb) {
+                                    setSheetState(() {
+                                      emailError =
+                                          'This email is already registered.';
+                                    });
+                                    emailFocus.requestFocus();
+                                    return;
+                                  }
 
-                                Navigator.pop(sheetCtx);
-                                if (!mounted) return;
-                                AppSnackbar.showSuccess(
-                                  context,
-                                  'User "$cleanName" updated.',
-                                );
-                                _loadUsers();
+                                  final result = await AppData.instance
+                                      .createUser(
+                                        email: normalizedEmail,
+                                        role: role,
+                                        permissions: permissions,
+                                      );
+                                  if (!sheetCtx.mounted) return;
+                                  if (result.error != null) {
+                                    if (AppData.isDuplicateEmailError(
+                                      result.error,
+                                    )) {
+                                      setSheetState(() {
+                                        emailError =
+                                            'This email is already registered.';
+                                      });
+                                      emailFocus.requestFocus();
+                                    } else {
+                                      setSheetState(() {
+                                        submitError = result.error;
+                                      });
+                                    }
+                                    return;
+                                  }
+                                  didCloseSheet = true;
+                                  Navigator.pop(sheetCtx, (
+                                    isCreated: true,
+                                    email: result.user?.email ?? normalizedEmail,
+                                    displayName: result.user?.displayName,
+                                    temporaryPassword: result.temporaryPassword,
+                                  ));
+                                } else {
+                                  final cleanName =
+                                      AppValidators.normalizePersonName(
+                                        nameController.text,
+                                      );
+                                  final updErr = await AppData.instance
+                                      .updateProfile(
+                                        userId: existing.id,
+                                        displayName: cleanName,
+                                        role: role,
+                                        active: active,
+                                      );
+                                  if (!sheetCtx.mounted) return;
+                                  if (updErr != null) {
+                                    setSheetState(() {
+                                      submitError = updErr;
+                                    });
+                                    return;
+                                  }
+
+                                  final permErr = await AppData.instance
+                                      .setPermissions(
+                                        existing.id,
+                                        role == UserRole.admin
+                                            ? {
+                                                for (final m
+                                                    in AppModuleKey.values)
+                                                  m: AccessLevel.edit,
+                                              }
+                                            : permissions,
+                                      );
+                                  if (!sheetCtx.mounted) return;
+                                  if (permErr != null) {
+                                    setSheetState(() {
+                                      submitError = permErr;
+                                    });
+                                    return;
+                                  }
+
+                                  didCloseSheet = true;
+                                  Navigator.pop(sheetCtx, (
+                                    isCreated: false,
+                                    email: existing.email,
+                                    displayName: cleanName,
+                                    temporaryPassword: null,
+                                  ));
+                                }
+                              } catch (e) {
+                                if (sheetCtx.mounted) {
+                                  setSheetState(() {
+                                    submitError = e.toString();
+                                  });
+                                }
+                              } finally {
+                                if (!didCloseSheet && sheetCtx.mounted) {
+                                  setSheetState(() => isSaving = false);
+                                }
                               }
                             },
                       child: isSaving
@@ -621,6 +690,28 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
         );
       },
     );
+
+    if (!mounted || outcome == null) return;
+    unawaited(_loadUsers());
+    if (outcome.isCreated) {
+      final tempPw = outcome.temporaryPassword;
+      if (tempPw != null && tempPw.isNotEmpty) {
+        await _showTemporaryPasswordDialog(
+          email: outcome.email,
+          temporaryPassword: tempPw,
+        );
+      } else {
+        AppSnackbar.showSuccess(
+          context,
+          'User "${outcome.email}" created.',
+        );
+      }
+    } else {
+      AppSnackbar.showSuccess(
+        context,
+        'User "${outcome.displayName ?? outcome.email}" updated.',
+      );
+    }
   }
 
   @override

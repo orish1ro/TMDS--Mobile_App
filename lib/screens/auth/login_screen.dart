@@ -6,11 +6,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/validators.dart';
 import '../../services/app_data.dart';
-import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_snackbar.dart';
 import '../../widgets/page_container.dart';
 import '../../widgets/tmds_logo.dart';
 import '../home/home_screen.dart';
+import 'force_change_password_screen.dart';
+import 'forgot_password_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -104,9 +105,17 @@ class _LoginScreenState extends State<LoginScreen> {
       }
 
       if (!mounted) return;
+      final mustChangePassword =
+          Supabase.instance.client.auth.currentUser
+              ?.userMetadata?['must_change_password'] ==
+          true;
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const HomeScreen()),
+        MaterialPageRoute(
+          builder: (_) => mustChangePassword
+              ? const ForceChangePasswordScreen()
+              : const HomeScreen(),
+        ),
       );
     } on AuthException catch (e) {
       if (mounted) {
@@ -121,171 +130,19 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _openForgotPasswordDialog() {
-    final resetFormKey = GlobalKey<FormState>();
-    final resetEmailController = TextEditingController(
-      text: emailController.text.trim(),
-    );
-    bool isResetting = false;
-    String? resetError;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) => AlertDialog(
-          backgroundColor: AppColors.ofCard(context),
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.r28),
-          ),
-          title: Row(
-            children: [
-              Icon(
-                Icons.lock_reset,
-                color: AppColors.ofMaroonAccent(context),
-                size: 24,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  'Forgot password',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ),
-            ],
-          ),
-          content: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Form(
-              key: resetFormKey,
-              autovalidateMode: AutovalidateMode.onUserInteraction,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Enter your registered admin email address to receive password reset instructions.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  TextFormField(
-                    controller: resetEmailController,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.done,
-                    autofillHints: const [AutofillHints.email],
-                    decoration: const InputDecoration(
-                      labelText: 'Admin email address *',
-                      prefixIcon: Icon(Icons.email_outlined),
-                    ),
-                    validator: AppValidators.email,
-                  ),
-                  if (resetError != null) ...[
-                    const SizedBox(height: AppSpacing.md),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(
-                          Icons.error_outline,
-                          size: 18,
-                          color: AppColors.danger,
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Text(
-                            resetError!,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: AppColors.danger),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: isResetting ? null : () => Navigator.pop(ctx),
-              child: const Text(
-                'Cancel',
-                style: TextStyle(color: AppColors.mutedWarm),
-              ),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-              onPressed: isResetting
-                  ? null
-                  : () async {
-                      if (!resetFormKey.currentState!.validate()) return;
-                      final email = AppValidators.normalizeEmail(
-                        resetEmailController.text,
-                      );
-
-                      setModalState(() {
-                        isResetting = true;
-                        resetError = null;
-                      });
-                      try {
-                        await Supabase.instance.client.auth
-                            .resetPasswordForEmail(email);
-                      } on AuthException catch (e) {
-                        if (!ctx.mounted) return;
-                        setModalState(() {
-                          isResetting = false;
-                          resetError = e.message.isNotEmpty
-                              ? 'Could not send the reset link: ${e.message}'
-                              : 'Could not send the reset link. Please try again.';
-                        });
-                        return;
-                      } catch (e) {
-                        if (!ctx.mounted) return;
-                        setModalState(() {
-                          isResetting = false;
-                          resetError =
-                              'Could not send the reset link. Check your internet connection and try again. ($e)';
-                        });
-                        return;
-                      }
-
-                      if (!ctx.mounted) return;
-                      Navigator.pop(ctx);
-                      if (!context.mounted) return;
-                      showAppDialog<void>(
-                        context: context,
-                        title: 'Reset link sent',
-                        icon: Icons.check_circle,
-                        iconColor: AppColors.success,
-                        content: (c) => Text(
-                          'A password reset link was requested for "$email". '
-                          'If this email is registered, check your inbox and spam folder.',
-                          style: Theme.of(c).textTheme.bodyMedium,
-                        ),
-                        actions: [
-                          FilledButton(
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 48),
-                            ),
-                            onPressed: () => Navigator.pop(context),
-                            child: const Text('OK'),
-                          ),
-                        ],
-                      );
-                    },
-              child: isResetting
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Text('Send reset link'),
-            ),
-          ],
+  Future<void> _openForgotPasswordDialog() async {
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ForgotPasswordScreen(
+          initialEmail: emailController.text.trim(),
         ),
       ),
     );
+    if (changed == true && mounted) {
+      passwordController.clear();
+      AppSnackbar.showSuccess(context, 'Password changed, please log in');
+    }
   }
 
   @override

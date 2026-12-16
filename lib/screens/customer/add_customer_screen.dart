@@ -245,7 +245,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
             isInvalid: () =>
                 AppValidators.vehiclePart(
                   _customBrandController.text,
-                  label: 'Custom brand',
+                  label: 'Custom make',
                   required: true,
                 ) !=
                 null,
@@ -888,13 +888,13 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
             null &&
         AppValidators.requiredSelection(
               _selectedBrand,
-              message: 'Select a vehicle brand',
+              message: 'Select a vehicle make',
             ) ==
             null &&
         (!isBrandOther ||
             AppValidators.vehiclePart(
                   _customBrandController.text,
-                  label: 'Custom brand',
+                  label: 'Custom make',
                   required: true,
                 ) ==
                 null) &&
@@ -1302,7 +1302,9 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                   focusNode: _nameFocusNode,
                   textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.next,
-                  autofillHints: const [AutofillHints.name],
+                  autofillHints: null,
+                  enableSuggestions: false,
+                  autocorrect: false,
                   maxLength: 60,
                   buildCounter: AppFormHelpers.buildCounterNearLimit,
                   decoration: const InputDecoration(
@@ -1321,7 +1323,9 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                   focusNode: _phoneFocusNode,
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
-                  autofillHints: const [AutofillHints.telephoneNumber],
+                  autofillHints: null,
+                  enableSuggestions: false,
+                  autocorrect: false,
                   inputFormatters: AppFormatters.phMobile(),
                   decoration: const InputDecoration(
                     labelText: 'Phone number *',
@@ -1338,7 +1342,9 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                   focusNode: _addressFocusNode,
                   textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.next,
-                  autofillHints: const [AutofillHints.fullStreetAddress],
+                  autofillHints: null,
+                  enableSuggestions: false,
+                  autocorrect: false,
                   maxLength: 200,
                   buildCounter: AppFormHelpers.buildCounterNearLimit,
                   decoration: const InputDecoration(
@@ -1365,9 +1371,9 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                 const SizedBox(height: AppSpacing.md),
                 AppDropdownField<String>(
                   value: _selectedBrand,
-                  hint: 'Select brand',
-                  label: 'Brand *',
-                  sheetTitle: 'Select brand',
+                  hint: 'Select make',
+                  label: 'Make *',
+                  sheetTitle: 'Select make',
                   showSearch: true,
                   prefixIcon: Icons.directions_car_outlined,
                   items: brands
@@ -1395,7 +1401,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                   },
                   validator: (val) => AppValidators.requiredSelection(
                     val,
-                    message: 'Select a vehicle brand',
+                    message: 'Select a vehicle make',
                   ),
                 ),
                 if (_selectedBrand == 'Other' ||
@@ -1410,12 +1416,12 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                     textCapitalization: TextCapitalization.words,
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
-                      labelText: 'Custom Brand *',
-                      hintText: 'Enter brand',
+                      labelText: 'Custom Make *',
+                      hintText: 'Enter make',
                     ),
                     validator: (val) => AppValidators.vehiclePart(
                       val,
-                      label: 'Custom brand',
+                      label: 'Custom make',
                       required: true,
                     ),
                   ),
@@ -1434,7 +1440,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                   showSearch: true,
                   prefixIcon: Icons.directions_car_filled_outlined,
                   enabled: _selectedBrand != null,
-                  disabledHelperText: 'Choose a brand first',
+                  disabledHelperText: 'Choose a make first',
                   items: _selectedBrand == null
                       ? const []
                       : currentModels

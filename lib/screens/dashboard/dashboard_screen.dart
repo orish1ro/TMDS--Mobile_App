@@ -446,58 +446,6 @@ class DashboardScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.md),
-                      Builder(
-                        builder: (context) {
-                          final now = DateTime.now();
-                          final cancelledThisMonth = data.cancelledBookings
-                              .where((b) {
-                                final dt = b.cancelledAt;
-                                return dt != null &&
-                                    dt.year == now.year &&
-                                    dt.month == now.month;
-                              })
-                              .length;
-                          return AppCard(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.md,
-                              vertical: 10,
-                            ),
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    const CancellationHistoryScreen(),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.cancel_outlined,
-                                  size: 18,
-                                  color: AppColors.ofMuted(context),
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Expanded(
-                                  child: Text(
-                                    'Cancelled this month: $cancelledThisMonth',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 18,
-                                  color: AppColors.ofMuted(context),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
                       const SizedBox(height: AppSpacing.xl),
                     ],
 

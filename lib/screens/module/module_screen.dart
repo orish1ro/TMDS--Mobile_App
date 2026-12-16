@@ -3061,25 +3061,33 @@ class _ModuleScreenState extends State<ModuleScreen> {
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                            CheckboxListTile(
-                              value: deductCA,
-                              onChanged: (val) {
-                                setModalState(() {
-                                  deductCA = val ?? false;
-                                  final newSug = deductCA
-                                      ? curJobsTotal - curMaxDeductible
-                                      : curJobsTotal;
-                                  amountGivenController.text = newSug
-                                      .toCurrency();
-                                });
-                              },
-                              title: Text(
-                                'Deduct CA from this payout',
-                                style: Theme.of(ctx).textTheme.bodyMedium,
+                            Material(
+                              color: Colors.transparent,
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.r12,
                               ),
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              controlAffinity: ListTileControlAffinity.leading,
+                              clipBehavior: Clip.antiAlias,
+                              child: CheckboxListTile(
+                                value: deductCA,
+                                onChanged: (val) {
+                                  setModalState(() {
+                                    deductCA = val ?? false;
+                                    final newSug = deductCA
+                                        ? curJobsTotal - curMaxDeductible
+                                        : curJobsTotal;
+                                    amountGivenController.text = newSug
+                                        .toCurrency();
+                                  });
+                                },
+                                title: Text(
+                                  'Deduct CA from this payout',
+                                  style: Theme.of(ctx).textTheme.bodyMedium,
+                                ),
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
+                              ),
                             ),
                             if (deductCA)
                               Text(

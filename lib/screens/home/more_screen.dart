@@ -8,6 +8,7 @@ import '../../widgets/app_card.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/gradient_header.dart';
 import '../../widgets/page_container.dart';
+import '../admin/audit_log_screen.dart';
 import '../admin/user_management_screen.dart';
 import '../auth/login_screen.dart';
 import '../help/help_screen.dart';
@@ -139,13 +140,20 @@ class MoreScreen extends StatelessWidget {
         ];
 
         final adminRows = <Widget>[
-          if (data.isAdmin)
+          if (data.isAdmin) ...[
             _MoreRow(
               icon: Icons.manage_accounts_outlined,
               title: 'User Management',
               subtitle: 'Add users and choose what they can open',
               onTap: () => _push(context, const UserManagementScreen()),
             ),
+            _MoreRow(
+              icon: Icons.history_rounded,
+              title: 'Audit Log',
+              subtitle: 'Review user actions and before/after changes',
+              onTap: () => _push(context, const AuditLogScreen()),
+            ),
+          ],
         ];
 
         final fullName = _fullName(data);
@@ -301,12 +309,6 @@ class MoreScreen extends StatelessWidget {
                     const SizedBox(height: AppSpacing.sm),
                     _MoreGroupCard(
                       rows: [
-                        _MoreRow(
-                          icon: Icons.person_outline_rounded,
-                          title: 'Profile',
-                          subtitle: 'View or edit your admin details',
-                          onTap: () => _push(context, const ProfileScreen()),
-                        ),
                         _MoreRow(
                           icon: Icons.settings_outlined,
                           title: 'Settings',

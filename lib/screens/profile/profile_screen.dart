@@ -134,7 +134,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         FilledButton(
           style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-          onPressed: () {
+          onPressed: () async {
             if (isSaving) return;
             final valid = AppFormHelpers.validateAndFocusFirstInvalid(
               formKey,
@@ -166,11 +166,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
             );
             if (!valid) return;
             isSaving = true;
+            final cleanName = AppValidators.normalizePersonName(
+              nameController.text,
+            );
+            final err = await AppData.instance.updateOwnDisplayName(cleanName);
+            if (!mounted) return;
+            if (err != null) {
+              isSaving = false;
+              AppSnackbar.showError(context, err);
+              return;
+            }
             setState(() {
-              _adminName =
-                  AppValidators.normalizePersonName(nameController.text);
-              _adminEmail =
-                  AppValidators.normalizeEmail(emailController.text);
+              _adminName = cleanName;
+              _adminEmail = AppValidators.normalizeEmail(emailController.text);
               final phoneNorm =
                   AppValidators.normalizePhMobile(phoneController.text);
               _adminPhone = phoneNorm.isEmpty

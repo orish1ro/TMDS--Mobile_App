@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tmds_app/core/utils/currency_format.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/audit_log.dart';
 import '../models/customer.dart';
 import '../models/customer_booking.dart';
 import '../models/employee.dart';
@@ -552,11 +554,11 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<String?> addVehicleBrand(String brand) async {
-    if (!_requireEdit(AppModuleKey.bookings, 'add vehicle brands')) {
+    if (!_requireEdit(AppModuleKey.bookings, 'add vehicle makes')) {
       return lastPermissionError;
     }
     final cleanBrand = _normalizeVehicleOption(brand);
-    if (cleanBrand.isEmpty) return 'Brand name cannot be empty.';
+    if (cleanBrand.isEmpty) return 'Make name cannot be empty.';
     final existing = vehicleBrands.any(
       (b) => _normalizeVehicleOption(b).toLowerCase() == cleanBrand.toLowerCase(),
     );
@@ -584,7 +586,7 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     }
     final cleanBrand = _normalizeVehicleOption(brand);
     final cleanModel = _normalizeVehicleOption(model);
-    if (cleanBrand.isEmpty) return 'Select a brand first.';
+    if (cleanBrand.isEmpty) return 'Select a make first.';
     if (cleanModel.isEmpty) return 'Model name cannot be empty.';
     final existing = modelsForBrand(cleanBrand).any(
       (m) => _normalizeVehicleOption(m).toLowerCase() == cleanModel.toLowerCase(),
@@ -1885,6 +1887,31 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  Future<String?> updateOwnDisplayName(String displayName) async {
+    final cleanName = displayName.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (cleanName.length < 2 || cleanName.length > 60) {
+      return 'Display name must be 2 to 60 characters.';
+    }
+    try {
+      final client = Supabase.instance.client;
+      await client.rpc(
+        'update_my_display_name',
+        params: {'p_display_name': cleanName},
+      );
+      try {
+        await client.auth.updateUser(
+          UserAttributes(data: {'full_name': cleanName}),
+        );
+      } catch (_) {}
+      await refreshCurrentProfile(notify: true);
+      return null;
+    } on PostgrestException catch (e) {
+      return e.message;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
   Future<String?> setPermissions(
     String userId,
     Map<AppModuleKey, AccessLevel> permissions,
@@ -1913,17 +1940,42 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<({UserProfile? user, String? error})> createUser({
+  static bool isDuplicateEmailError(String? message) {
+    final msg = (message ?? '').toLowerCase();
+    return msg.contains('already registered') ||
+        msg.contains('already been registered') ||
+        msg.contains('already exists') ||
+        msg.contains('duplicate key') ||
+        msg.contains('unique constraint') ||
+        msg.contains('23505');
+  }
+
+  Future<bool> isEmailRegistered(String email) async {
+    final cleanEmail = email.trim().toLowerCase();
+    if (cleanEmail.isEmpty) return false;
+    final res = await Supabase.instance.client
+        .from('profiles')
+        .select('id')
+        .ilike('email', cleanEmail)
+        .limit(1);
+    return (res as List).isNotEmpty;
+  }
+
+  Future<({UserProfile? user, String? temporaryPassword, String? error})>
+      createUser({
     required String email,
-    required String password,
-    required String displayName,
     required UserRole role,
     required Map<AppModuleKey, AccessLevel> permissions,
   }) async {
     if (!isAdmin) {
-      return (user: null, error: 'Only active admins can create users.');
+      return (
+        user: null,
+        temporaryPassword: null,
+        error: 'Only active admins can create users.',
+      );
     }
     try {
+      final cleanEmail = email.trim().toLowerCase();
       final permMap = <String, String>{
         for (final mod in AppModuleKey.values)
           mod.key: (role == UserRole.admin
@@ -1934,47 +1986,132 @@ class AppData extends ChangeNotifier with WidgetsBindingObserver {
       final res = await Supabase.instance.client.functions.invoke(
         'create-user',
         body: {
-          'email': email.trim().toLowerCase(),
-          'password': password,
-          'displayName': displayName.trim(),
+          'email': cleanEmail,
           'role': role.key,
           'permissions': permMap,
         },
       );
 
-      final data = res.data;
+      final dynamic rawData = res.data;
+      dynamic data = rawData;
+      if (rawData is String && rawData.trim().isNotEmpty) {
+        try {
+          data = jsonDecode(rawData);
+        } catch (_) {}
+      }
+
       if (res.status >= 400) {
-        final errMsg = (data is Map && data['error'] != null)
+        final rawErr = (data is Map && data['error'] != null)
             ? data['error'].toString()
             : 'Failed to create user (HTTP ${res.status}).';
-        return (user: null, error: errMsg);
+        final errMsg = isDuplicateEmailError(rawErr)
+            ? 'This email is already registered.'
+            : rawErr;
+        return (user: null, temporaryPassword: null, error: errMsg);
       }
 
       if (data is Map && data['user'] is Map) {
         final uMap = Map<String, dynamic>.from(data['user'] as Map);
+        final fallbackName = cleanEmail.split('@').first;
         final created = UserProfile(
           id: uMap['id']?.toString() ?? '',
-          email: uMap['email']?.toString() ?? email.trim().toLowerCase(),
-          displayName: uMap['displayName']?.toString() ?? displayName.trim(),
+          email: uMap['email']?.toString() ?? cleanEmail,
+          displayName: (uMap['displayName']?.toString().trim().isNotEmpty ??
+                  false)
+              ? uMap['displayName'].toString().trim()
+              : (fallbackName.isNotEmpty ? fallbackName : 'User'),
           role: UserRole.fromKey(uMap['role']?.toString()),
           active: uMap['active'] as bool? ?? true,
           permissions: role == UserRole.admin
               ? {for (final m in AppModuleKey.values) m: AccessLevel.edit}
               : Map.unmodifiable(permissions),
         );
+        final tempPassword =
+            (data['temporaryPassword'] ?? data['temporary_password'])
+                ?.toString();
         notifyListeners();
-        return (user: created, error: null);
+        return (
+          user: created,
+          temporaryPassword: tempPassword,
+          error: null,
+        );
       }
-      return (user: null, error: 'Unexpected response from create-user.');
+      return (
+        user: null,
+        temporaryPassword: null,
+        error: 'Unexpected response from create-user.',
+      );
     } on FunctionException catch (e) {
-      final details = e.details;
-      final errMsg = (details is Map && details['error'] != null)
+      dynamic details = e.details;
+      if (details is String && details.trim().isNotEmpty) {
+        try {
+          details = jsonDecode(details);
+        } catch (_) {}
+      }
+      final rawErr = (details is Map && details['error'] != null)
           ? details['error'].toString()
           : (e.reasonPhrase ?? 'Failed to create user.');
-      return (user: null, error: errMsg);
+      final errMsg = isDuplicateEmailError(rawErr)
+          ? 'This email is already registered.'
+          : rawErr;
+      return (user: null, temporaryPassword: null, error: errMsg);
     } catch (e) {
-      return (user: null, error: e.toString());
+      final rawErr = e.toString();
+      final errMsg = isDuplicateEmailError(rawErr)
+          ? 'This email is already registered.'
+          : rawErr;
+      return (user: null, temporaryPassword: null, error: errMsg);
     }
+  }
+
+  Future<({List<AuditLogEntry> items, bool hasMore})> fetchAuditLogs({
+    String? userId,
+    String? action,
+    DateTime? startDate,
+    DateTime? endDate,
+    int page = 0,
+    int pageSize = 25,
+  }) async {
+    if (!isAdmin) {
+      throw Exception('Only active admins can view the audit log.');
+    }
+
+    var query = Supabase.instance.client.from('audit_logs').select();
+
+    if (userId != null && userId.isNotEmpty) {
+      if (userId == '__system__') {
+        query = query.isFilter('user_id', null);
+      } else {
+        query = query.eq('user_id', userId);
+      }
+    }
+
+    if (action != null && action.isNotEmpty && action != 'all') {
+      query = query.eq('action', action);
+    }
+
+    final bounds = auditLogUtcBounds(startDate: startDate, endDate: endDate);
+    if (bounds.startUtcIso != null) {
+      query = query.gte('created_at', bounds.startUtcIso!);
+    }
+    if (bounds.endExclusiveUtcIso != null) {
+      query = query.lt('created_at', bounds.endExclusiveUtcIso!);
+    }
+
+    final from = page * pageSize;
+    final to = from + pageSize; // fetch 1 extra row to determine hasMore
+
+    final res = await query
+        .order('created_at', ascending: false)
+        .range(from, to);
+
+    final rawList = (res as List)
+        .map((e) => AuditLogEntry.fromMap(Map<String, dynamic>.from(e as Map)))
+        .toList();
+
+    final hasMore = rawList.length > pageSize;
+    final items = hasMore ? rawList.sublist(0, pageSize) : rawList;
+    return (items: items, hasMore: hasMore);
   }
 
 }
